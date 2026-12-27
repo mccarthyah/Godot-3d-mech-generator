@@ -12,10 +12,10 @@ const SLOTS: Array[String] = ["A", "B", "C"]
 ## Stable default look. Keep this in sync with [method reset].
 const DEFAULTS := {
 	"height": 1.0,
-	"bulk": 1.0,
-	"stance_width": 1.0,
-	"leg_length": 1.0,
-	"torso_length": 1.0,
+	"bulk": 1.2,
+	"stance_width": 1.2,
+	"leg_length": 0.85,
+	"torso_length": 0.9,
 	"arm_length": 1.0,
 	"chassis": Color("2f6fd0"),
 	"panel": Color("eef1f5"),

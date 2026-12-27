@@ -183,8 +183,8 @@ func rebuild(p: Dictionary) -> void:
 
 
 func _build_torso(parent: Node3D, M: Dictionary, H: float, bulk: float, style: int, torsoTop: float) -> void:
-	var w := 0.20 * bulk
-	var d := 0.15 * bulk
+	var w := 0.26 * bulk
+	var d := 0.17 * bulk
 	match style:
 		1: w *= 0.9; d *= 0.9      # tapered
 		2: w *= 1.1; d *= 1.1      # hunched
@@ -230,12 +230,12 @@ func _build_legs(parent: Node3D, M: Dictionary, H: float, bulk: float, hipHalf: 
 	for side in [-1.0, 1.0]:
 		var hip := pivot(parent, Vector3(side * hipHalf, 0, 0))
 		hips.append(hip)
-		part(hip, sph(0.10 * bulk), Vector3.ZERO, Vector3.ONE, M.frame, "joint")
-		part(hip, cyl(0.10 * bulk, thighLen, 18), Vector3(0, -thighLen * 0.5, 0), Vector3.ONE, M.panel, "leg")
+		part(hip, sph(0.13 * bulk), Vector3.ZERO, Vector3.ONE, M.frame, "joint")
+		part(hip, cyl(0.13 * bulk, thighLen, 18), Vector3(0, -thighLen * 0.5, 0), Vector3.ONE, M.panel, "leg")
 		var knee := pivot(hip, Vector3(0, -thighLen, 0))
 		knees.append(knee)
-		part(knee, sph(0.085 * bulk), Vector3.ZERO, Vector3.ONE, M.frame, "joint")
-		part(knee, cyl(0.082 * bulk, shinLen, 18), Vector3(0, -shinLen * 0.5, 0), Vector3.ONE, M.chassis, "leg")
+		part(knee, sph(0.11 * bulk), Vector3.ZERO, Vector3.ONE, M.frame, "joint")
+		part(knee, cyl(0.1 * bulk, shinLen, 18), Vector3(0, -shinLen * 0.5, 0), Vector3.ONE, M.chassis, "leg")
 		part(knee, box(0.15 * bulk, 0.15 * bulk, 0.08 * bulk), Vector3(0, -0.01 * bulk, 0.1 * bulk), Vector3.ONE, M.armor, "joint")
 		var ankle := pivot(knee, Vector3(0, -shinLen, 0))
 		ankles.append(ankle)
@@ -281,10 +281,10 @@ func _build_shoulders(parent: Node3D, M: Dictionary, H: float, bulk: float, tors
 				part(sh, cyl(0.05 * bulk, 0.12 * bulk, 12), Vector3(0, 0, -0.22 * bulk), Vector3.ONE, M.glow, "light", Vector3(PI / 2.0, 0, 0))
 			4:
 				# Armour block with a tilted, vented pod on top (reference look).
-				part(sh, box(0.2 * bulk, 0.2 * bulk, 0.22 * bulk), Vector3(0, -0.02 * bulk, 0), Vector3.ONE, M.armor, "shoulder")
-				var pod := pivot(sh, Vector3(side * 0.03 * bulk, 0.18 * bulk, -0.02 * bulk))
+				part(sh, box(0.26 * bulk, 0.24 * bulk, 0.26 * bulk), Vector3(0, -0.02 * bulk, 0), Vector3.ONE, M.armor, "shoulder")
+				var pod := pivot(sh, Vector3(side * 0.03 * bulk, 0.2 * bulk, -0.02 * bulk))
 				pod.rotation.z = -side * 0.2
-				part(pod, box(0.14 * bulk, 0.22 * bulk, 0.18 * bulk), Vector3.ZERO, Vector3.ONE, M.frame, "shoulder")
+				part(pod, box(0.18 * bulk, 0.26 * bulk, 0.2 * bulk), Vector3.ZERO, Vector3.ONE, M.frame, "shoulder")
 				for y in [-0.06, 0.0, 0.06]:
 					part(pod, box(0.1 * bulk, 0.02 * bulk, 0.01 * bulk), Vector3(0, y * bulk + 0.02 * bulk, 0.095 * bulk), Vector3.ONE, M.panel, "shoulder")
 		if arm_style == 0:
@@ -299,11 +299,11 @@ func _build_arm(elbow: Node3D, M: Dictionary, H: float, bulk: float, arm_style: 
 	var foreLen := 0.24 * arm_len * H
 	match arm_style:
 		1: # Humanoid.
-			part(elbow, cyl(0.06 * bulk, upperLen, 14), Vector3(0, -upperLen * 0.5, 0), Vector3.ONE, M.chassis, "arm")
+			part(elbow, cyl(0.085 * bulk, upperLen, 14), Vector3(0, -upperLen * 0.5, 0), Vector3.ONE, M.chassis, "arm")
 			var fore := pivot(elbow, Vector3(0, -upperLen, 0))
 			fore.rotation.x = 0.3
-			part(fore, cyl(0.05 * bulk, foreLen, 14), Vector3(0, -foreLen * 0.5, 0), Vector3.ONE, M.panel, "arm")
-			part(fore, box(0.1 * bulk, 0.08 * bulk, 0.12 * bulk), Vector3(0, -foreLen, 0), Vector3.ONE, M.frame, "hand")
+			part(fore, cyl(0.075 * bulk, foreLen, 14), Vector3(0, -foreLen * 0.5, 0), Vector3.ONE, M.panel, "arm")
+			part(fore, box(0.14 * bulk, 0.11 * bulk, 0.16 * bulk), Vector3(0, -foreLen, 0), Vector3.ONE, M.frame, "hand")
 			_build_weapon(fore, M, bulk, weapon, side)
 		2: # Cannon arm.
 			part(elbow, cyl(0.09 * bulk, upperLen + foreLen, 16), Vector3(0, -(upperLen + foreLen) * 0.5, 0), Vector3.ONE, M.chassis, "arm")

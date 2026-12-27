@@ -61,6 +61,25 @@ jobs:
             echo "Script errors found in main scene"; exit 1
           fi
 
+      - name: Render preview screenshots (Xvfb, non-blocking)
+        continue-on-error: true
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb libgl1-mesa-dri
+          mkdir -p "$RUNNER_TEMP/preview"
+          xvfb-run -a -s "-screen 0 1280x800x24" "$RUNNER_TEMP/godot/godot" \
+            --rendering-method gl_compatibility --path . \
+            --script res://tools/capture_mech.gd -- "$RUNNER_TEMP/preview/mech.png" || true
+          ls -la "$RUNNER_TEMP/preview"
+
+      - name: Upload preview screenshots
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mech-preview
+          path: ${{ runner.temp }}/preview
+          if-no-files-found: warn
+
       - name: Verify export
         run: |
           set -euo pipefail
