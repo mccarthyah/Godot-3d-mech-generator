@@ -10,10 +10,10 @@ config_version=5
 
 [application]
 
-config/name="Godot Creature Creator"
-config/description="A procedural 3D creature creator built with Godot 4."
-run/main_scene="res://scenes/creature_studio.tscn"
-config/features=PackedStringArray("4.7")
+config/name="Godot Mech Generator"
+config/description="A procedural 3D bipedal mech creator built with Godot 4."
+run/main_scene="res://scenes/mech_studio.tscn"
+config/features=PackedStringArray("4.8")
 config/icon="res://icon.png"
 
 [display]
