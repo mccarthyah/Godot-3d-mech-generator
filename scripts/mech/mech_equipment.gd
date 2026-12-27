@@ -2,6 +2,8 @@ extends RefCounted
 ## The kit uses rigid, single-bone meshes in skeleton rest space. Edit copies
 ## of the vertex buffers so all pieces follow the original animation tracks.
 static var shaded_meshes := {}
+## Wrist x of the HandR bone in skeleton rest space.
+const HAND_X := 1.86
 var panel: MeshInstance3D
 var hub_source: MeshInstance3D
 var paints: Dictionary
@@ -39,9 +41,14 @@ func fit(items: Array, materials: Dictionary, p: Dictionary) -> void:
 			var origin := pivot - scale * pivot
 			_transform(twin, item.mesh, Transform3D(scale, origin + Vector3.RIGHT * 0.19))
 			_transform(item, item.mesh, Transform3D(scale, origin + Vector3.LEFT * 0.19))
-		elif gun == 0 and (part == "hand palm" or part == "thumb" or part.begins_with("finger")):
-			var other := _copy(item, "Left " + part)
-			_transform(other, item.mesh, Transform3D(Basis.FLIP_X, Vector3.ZERO), "HandL")
+		elif part == "hand palm" or part == "thumb" or part.begins_with("finger"):
+			# The mesh on HandR (the mech's left) is a right-hand shape. Mirror it in
+			# place about its own wrist, so the mech's left hand is a left hand. The
+			# unflipped copy on HandL (the cannon arm, gun-less builds) is the right hand.
+			if gun == 0:
+				var other := _copy(item, "Left " + part)
+				_transform(other, item.mesh, Transform3D(Basis.IDENTITY, Vector3(-2.0 * HAND_X, 0, 0)), "HandL")
+			_transform(item, item.mesh, Transform3D(Basis.FLIP_X, Vector3(2.0 * HAND_X, 0, 0)))
 	if gun == 2:
 		piece("Barrel shroud", "HandL", "yellow", Vector3(-1.86, 1.76, 0.86), Vector3(0.78, 0.64, 0.32))
 		piece("Target sight", "HandL", "glow", Vector3(-1.86, 2.09, 0.9), Vector3(0.24, 0.09, 0.2))
