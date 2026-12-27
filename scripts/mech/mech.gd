@@ -26,7 +26,7 @@ const WALK_SHOOT_WALK_REPEATS := 3
 const WALK_SHOOT_SHOOT_REPEATS := 4
 ## Multiplies the knee rotation in Walk, so the legs bend more.
 const KNEE_GAINS := {"KneeL": 1.6, "KneeR": 1.6}
-## The left-hand cannon is skinned to HandL. The baked Shoot lifted the shoulder
+## The right-arm cannon is skinned to the HandL bone (the rig names the model's own left, which is the mech's right). The baked Shoot lifted the shoulder
 ## so the barrel pointed straight up; these gains keep it level at the peak.
 const AIM_GAINS := {"ShoulderL": 0.1, "ElbowL": 0.5}
 ## Bones the Walk and Shoot clip takes from the Shoot clip (left arm and head).

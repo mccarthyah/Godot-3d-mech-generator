@@ -40,7 +40,7 @@ const DEFAULTS := {
 
 const STYLE_OPTIONS := {
 	"missiles": ["No missile pods", "Shoulder missile pods"],
-	"gun": ["No cannon", "Left-hand cannon"],
+	"gun": ["No cannon", "Right-arm cannon"],
 	"hazard": ["No hazard stripes", "Forearm hazard stripes"],
 	"exhaust": ["No back exhaust", "Back exhaust"],
 	"ears": ["No ear fins", "Ear fins"],
