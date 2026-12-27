@@ -67,11 +67,25 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq xvfb libgl1-mesa-dri
           mkdir -p "$RUNNER_TEMP/preview"
+          set +e
           xvfb-run -a -s "-screen 0 1280x800x24" "$RUNNER_TEMP/godot/godot" \
             --rendering-method gl_compatibility --path . \
-            --script res://tools/capture_mech.gd -- "$RUNNER_TEMP/preview/mech.png" || true
-          ls -la "$RUNNER_TEMP/preview"
-          mkdir -p build/web/preview && cp "$RUNNER_TEMP/preview/"*.png build/web/preview/ || true
+            --script res://tools/capture_mech.gd -- "$RUNNER_TEMP/preview/mech.png" > "$RUNNER_TEMP/preview/godot.log" 2>&1
+          status=$?
+          {
+            echo "godot_exit=$status"
+            grep -E "CAPTURED|SCRIPT ERROR|ERROR" "$RUNNER_TEMP/preview/godot.log" | head -20
+            ls -la "$RUNNER_TEMP/preview"
+          } > "$RUNNER_TEMP/preview/status.txt"
+          cat "$RUNNER_TEMP/preview/status.txt"
+          mkdir -p build/web/preview
+          cp "$RUNNER_TEMP/preview/"*.png "$RUNNER_TEMP/preview/status.txt" build/web/preview/ || true
+          cat > build/web/preview/index.html <<'HTML'
+          <!doctype html><html><head><meta charset="utf-8">
+          <meta property="og:image" content="https://mccarthyah.github.io/Godot-3d-mech-generator/preview/mech.png">
+          <title>Mech preview</title></head>
+          <body><img src="mech.png" alt="front"><img src="mech_side.png" alt="side"></body></html>
+          HTML
 
       - name: Upload preview screenshots
         uses: actions/upload-artifact@v4
