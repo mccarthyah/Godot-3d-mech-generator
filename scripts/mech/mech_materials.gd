@@ -1,67 +1,22 @@
 class_name MechMaterials
 extends RefCounted
-## StandardMaterial3D looks for the mech creator.
+## Material builders for the mech colourways.
 ##
-## Mechs read as manufactured objects, so the palette leans on metalness,
-## painted panels and emissive accent/lighting instead of the creature's
-## organic skin. Each builder call returns a fresh material so colour changes
-## never mutate shared state and the GLB exporter can bake overrides safely.
+## The reference model is painted with flat, slightly metallic plastics (see
+## the GLB's own materials: metallic 0.25, roughness 0.62). Each builder
+## returns a fresh material so per-colour overrides never mutate shared state.
 
-static func chassis(color: Color) -> StandardMaterial3D:
+
+## Painted plastic/metal part. Defaults match the reference GLB.
+static func paint(color: Color, metallic: float = 0.25, roughness: float = 0.62) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = color
-	m.metallic = 0.35
-	m.roughness = 0.45
+	m.metallic = metallic
+	m.roughness = roughness
 	return m
 
 
-## Painted, non-emissive armour plate (yellow in the reference look).
-static func armor(color: Color) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = color
-	m.metallic = 0.2
-	m.roughness = 0.38
-	return m
-
-
-static func panel(color: Color) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = color
-	m.metallic = 0.25
-	m.roughness = 0.62
-	return m
-
-
-static func frame(color: Color) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = color
-	m.metallic = 0.92
-	m.roughness = 0.33
-	return m
-
-
-static func accent(color: Color) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = color
-	m.metallic = 0.35
-	m.roughness = 0.4
-	m.emission_enabled = true
-	m.emission = color
-	m.emission_energy_multiplier = 0.7
-	return m
-
-
-static func cockpit(color: Color) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = color
-	m.metallic = 0.12
-	m.roughness = 0.1
-	m.emission_enabled = true
-	m.emission = color
-	m.emission_energy_multiplier = 0.28
-	return m
-
-
+## Self-lit part (visor, status lights).
 static func glow(color: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = color
@@ -69,5 +24,5 @@ static func glow(color: Color) -> StandardMaterial3D:
 	m.roughness = 0.5
 	m.emission_enabled = true
 	m.emission = color
-	m.emission_energy_multiplier = 1.25
+	m.emission_energy_multiplier = 1.2
 	return m

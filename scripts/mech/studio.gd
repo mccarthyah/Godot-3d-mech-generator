@@ -9,9 +9,10 @@ const MechMaterials = preload("res://scripts/mech/mech_materials.gd")
 const MechSpriteDialog = preload("res://scripts/mech/mech_sprite_dialog.gd")
 const ACCENT := Color("70d6cd")
 
-const FLOAT_KEYS := ["height", "bulk", "stance_width", "leg_length", "torso_length", "arm_length"]
-const STYLE_KEYS := ["base_style", "torso_style", "head_style", "arm_style", "shoulder_style", "weapon", "thruster"]
-const COLOUR_KEYS := ["chassis", "panel", "accent", "cockpit", "frame"]
+const FLOAT_KEYS := ["height", "bulk"]
+const STYLE_KEYS := ["missiles", "gun", "hazard", "exhaust", "ears", "visor"]
+const COLOUR_KEYS := ["blue", "yellow", "white", "dark", "glow"]
+const COLOUR_TITLES := {"blue": "Body", "yellow": "Armour", "white": "Thighs", "dark": "Frame", "glow": "Visor"}
 const SWATCHES := [Color("ad2149"), Color("da6b29"), Color("dbac45"), Color("237658"),
 	Color("16888d"), Color("334d8f"), Color("6640a7"), Color("232339")]
 
@@ -284,7 +285,7 @@ func _build_body(box: VBoxContainer) -> void:
 
 
 func _build_style(box: VBoxContainer) -> void:
-	_label(box, "Chassis & plating")
+	_label(box, "Loadout")
 	for key in STYLE_KEYS:
 		control_labels[key] = _label(box, key.replace("_", " ").capitalize())
 		var option := OptionButton.new()
@@ -302,7 +303,7 @@ func _build_style(box: VBoxContainer) -> void:
 func _build_appearance(box: VBoxContainer) -> void:
 	_label(box, "Material palette")
 	for key in COLOUR_KEYS:
-		control_labels[key] = _label(box, key.capitalize())
+		control_labels[key] = _label(box, COLOUR_TITLES[key])
 		var picker := ColorPickerButton.new()
 		picker.color = params.values[key]
 		picker.custom_minimum_size.y = 52
@@ -336,7 +337,7 @@ func _build_appearance(box: VBoxContainer) -> void:
 func _build_motion(box: VBoxContainer) -> void:
 	_label(box, "Animation clip")
 	animations = OptionButton.new()
-	for clip in ["Idle", "Walk", "Run", "Jump", "Attack", "Aim"]:
+	for clip in ["Idle", "Walk", "Jump", "Punch", "Shoot", "Duck"]:
 		animations.add_item(clip)
 	_style_control(animations, 54.0, 18)
 	box.add_child(animations)

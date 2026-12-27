@@ -2,99 +2,106 @@ class_name MechParams
 extends RefCounted
 ## Plain-data container for every tweak the mech creator exposes.
 ##
-## A single [Dictionary] of values drives the builder, exactly like the
-## creature [code]Definition[/code]. The class adds randomize, preset and
-## JSON save/load so the studio, the randomizer and the persistence layer all
-## share one source of truth.
+## One [Dictionary] of values drives the builder. The class also owns the
+## colourways, presets, randomizer and JSON save/load so the studio, the
+## randomizer and persistence share one source of truth.
 
 const SLOTS: Array[String] = ["A", "B", "C"]
 
-## Stable default look. Keep this in sync with [method reset].
+## Colour roles of the reference model (see mech.gd ROLE_REFERENCE).
+const COLOUR_ROLES: Array[String] = ["blue", "yellow", "white", "dark", "steel", "light", "gold", "black", "glow"]
+
+## Stable default look: the reference GLB's own palette, all optional parts on.
+## Keep this in sync with [method reset].
 const DEFAULTS := {
 	"height": 1.0,
-	"bulk": 1.2,
-	"stance_width": 1.2,
-	"leg_length": 0.85,
-	"torso_length": 0.9,
-	"arm_length": 1.0,
-	"chassis": Color("2f6fd0"),
-	"panel": Color("eef1f5"),
-	"accent": Color("ffc233"),
-	"cockpit": Color("ffd84a"),
-	"frame": Color("3d434c"),
-	"base_style": 0,
-	"torso_style": 0,
-	"head_style": 0,
-	"arm_style": 1,
-	"shoulder_style": 4,
-	"weapon": 0,
-	"thruster": 0,
+	"bulk": 1.0,
+	"blue": Color("3979b6"),
+	"yellow": Color("eeb23c"),
+	"white": Color("d8dce0"),
+	"dark": Color("263346"),
+	"steel": Color("9ba4ac"),
+	"light": Color("609bd0"),
+	"gold": Color("b77b20"),
+	"black": Color("151d28"),
+	"glow": Color("ffda65"),
+	"missiles": 1,
+	"gun": 1,
+	"hazard": 1,
+	"exhaust": 1,
+	"ears": 1,
+	"visor": 0,
 	"seed": 0,
 }
 
-## Categorical style option counts, used by the UI to build selectors.
 const STYLE_OPTIONS := {
-	"base_style": ["Stomper feet", "Reverse joints", "Wheel feet", "Claw feet"],
-	"torso_style": ["Block", "Tapered", "Hunched", "Slim"],
-	"head_style": ["Visor helmet", "Visor", "Antenna", "Horned"],
-	"arm_style": ["No arms", "Humanoid", "Cannon arm", "Claw"],
-	"shoulder_style": ["None", "Pauldron", "Spike", "Jet", "Vent pod"],
-	"weapon": ["Unarmed", "Blaster", "Cannon", "Melee blade", "Shield"],
-	"thruster": ["None", "Back pack", "Leg jets", "Back + legs"],
+	"missiles": ["No missile pods", "Shoulder missile pods"],
+	"gun": ["No cannon", "Left-hand cannon"],
+	"hazard": ["No hazard stripes", "Forearm hazard stripes"],
+	"exhaust": ["No back exhaust", "Back exhaust"],
+	"ears": ["No ear fins", "Ear fins"],
+	"visor": ["Glowing visor", "Dark visor"],
 }
 
-## Slider bounds for the six continuous proportions (shared by UI + randomize).
+## Slider bounds (shared by UI + randomize).
 const RANGES := {
 	"height": [0.88, 1.22],
 	"bulk": [0.75, 1.4],
-	"stance_width": [0.8, 1.4],
-	"leg_length": [0.8, 1.25],
-	"torso_length": [0.8, 1.3],
-	"arm_length": [0.75, 1.25],
+}
+
+## Complete colour sets. Each is a coherent paint scheme for the same model.
+const COLOURWAYS := {
+	"Industrial": {
+		"blue": Color("3979b6"), "yellow": Color("eeb23c"), "white": Color("d8dce0"), "dark": Color("263346"),
+		"steel": Color("9ba4ac"), "light": Color("609bd0"), "gold": Color("b77b20"), "black": Color("151d28"),
+		"glow": Color("ffda65"),
+	},
+	"Hazard Red": {
+		"blue": Color("c8322b"), "yellow": Color("f2c230"), "white": Color("e4e6ea"), "dark": Color("2b2b30"),
+		"steel": Color("9ba4ac"), "light": Color("e8604a"), "gold": Color("c9892b"), "black": Color("151d28"),
+		"glow": Color("ffd27a"),
+	},
+	"Stealth": {
+		"blue": Color("3a4150"), "yellow": Color("e8772e"), "white": Color("9aa2ae"), "dark": Color("15181e"),
+		"steel": Color("8a929c"), "light": Color("5f6b80"), "gold": Color("a56a2a"), "black": Color("0b0d11"),
+		"glow": Color("ff8a3d"),
+	},
+	"Arctic": {
+		"blue": Color("e6eef5"), "yellow": Color("2b6cb0"), "white": Color("9db4c8"), "dark": Color("2c3e50"),
+		"steel": Color("b4bec8"), "light": Color("7ab8e6"), "gold": Color("c0c8d0"), "black": Color("1b2430"),
+		"glow": Color("7fe7ff"),
+	},
+	"Desert": {
+		"blue": Color("b5835a"), "yellow": Color("e0a84a"), "white": Color("e8dcc2"), "dark": Color("4a3b2c"),
+		"steel": Color("8f877b"), "light": Color("d4b483"), "gold": Color("a0702f"), "black": Color("221a12"),
+		"glow": Color("ffb347"),
+	},
+	"Forest": {
+		"blue": Color("3f6b3a"), "yellow": Color("c9b04a"), "white": Color("cfd6c0"), "dark": Color("22301f"),
+		"steel": Color("7d8577"), "light": Color("7ea46a"), "gold": Color("9c7a2e"), "black": Color("141c12"),
+		"glow": Color("c8ff5a"),
+	},
+	"Violet": {
+		"blue": Color("6a4fa3"), "yellow": Color("e6c24a"), "white": Color("d9d4e6"), "dark": Color("241c36"),
+		"steel": Color("9a96ab"), "light": Color("a18ad6"), "gold": Color("b89a40"), "black": Color("17121f"),
+		"glow": Color("ff7ad9"),
+	},
 }
 
 var values: Dictionary = DEFAULTS.duplicate(true)
 
-## A handful of curated looks so Randomize has sane anchors and the presets
-## demo the range of the generator.
+## Curated starting points for the Presets page.
 const PRESETS := [
-	{
-		"name": "Guardian",
-		"chassis": Color("3c4654"), "panel": Color("c2453f"), "accent": Color("ffcc33"),
-		"cockpit": Color("5cc8ff"), "frame": Color("15181d"),
-		"base_style": 0, "torso_style": 0, "head_style": 0, "arm_style": 1,
-		"shoulder_style": 1, "weapon": 1, "thruster": 1,
-		"bulk": 1.25, "stance_width": 1.2, "leg_length": 0.95,
-	},
-	{
-		"name": "Striker",
-		"chassis": Color("2b2f3a"), "panel": Color("3aa0ff"), "accent": Color("ff5a3c"),
-		"cockpit": Color("aef0ff"), "frame": Color("0e1014"),
-		"base_style": 1, "torso_style": 3, "head_style": 1, "arm_style": 2,
-		"shoulder_style": 3, "weapon": 2, "thruster": 3,
-		"bulk": 0.85, "stance_width": 0.9, "leg_length": 1.15, "arm_length": 1.1,
-	},
-	{
-		"name": "Recon",
-		"chassis": Color("4a5d3a"), "panel": Color("d8c060"), "accent": Color("6cff8a"),
-		"cockpit": Color("bfffd0"), "frame": Color("1a1d14"),
-		"base_style": 2, "torso_style": 2, "head_style": 2, "arm_style": 0,
-		"shoulder_style": 0, "weapon": 0, "thruster": 2,
-		"bulk": 0.8, "stance_width": 1.05, "leg_length": 1.2,
-	},
-	{
-		"name": "Brute",
-		"chassis": Color("4a3a3a"), "panel": Color("b03a3a"), "accent": Color("ffd23c"),
-		"cockpit": Color("ff9a6a"), "frame": Color("191010"),
-		"base_style": 3, "torso_style": 1, "head_style": 3, "arm_style": 3,
-		"shoulder_style": 2, "weapon": 4, "thruster": 0,
-		"bulk": 1.4, "stance_width": 1.35, "leg_length": 0.85, "arm_length": 0.9,
-	},
+	{"name": "Industrial (reference)", "colourway": "Industrial"},
+	{"name": "Hazard Red", "colourway": "Hazard Red"},
+	{"name": "Stealth", "colourway": "Stealth"},
+	{"name": "Arctic", "colourway": "Arctic"},
+	{"name": "Desert", "colourway": "Desert"},
+	{"name": "Forest", "colourway": "Forest"},
+	{"name": "Violet", "colourway": "Violet"},
+	{"name": "Stripped (no pods, no cannon)", "colourway": "Industrial",
+		"missiles": 0, "gun": 0, "hazard": 0, "exhaust": 0, "ears": 0},
 ]
-
-
-func _init() -> void:
-	reset()
 
 
 func reset() -> void:
@@ -113,48 +120,42 @@ func to_dict() -> Dictionary:
 	return values.duplicate(true)
 
 
+## Randomized build in the reference design language: a coherent colourway
+## with small per-colour variation, a random loadout and modest proportions.
 func randomize_look(seed_value: int = -1) -> void:
 	var rng := RandomNumberGenerator.new()
 	if seed_value < 0:
 		rng.randomize()
 	else:
 		rng.seed = seed_value
-	# Proportions: keep within a pleasant, buildable range.
-	values.height = rng.randf_range(0.88, 1.22)
-	values.bulk = rng.randf_range(0.75, 1.4)
-	values.stance_width = rng.randf_range(0.8, 1.4)
-	values.leg_length = rng.randf_range(0.8, 1.25)
-	values.torso_length = rng.randf_range(0.8, 1.3)
-	values.arm_length = rng.randf_range(0.75, 1.25)
-	# Styles.
-	values.base_style = rng.randi_range(0, len(STYLE_OPTIONS.base_style) - 1)
-	values.torso_style = rng.randi_range(0, len(STYLE_OPTIONS.torso_style) - 1)
-	values.head_style = rng.randi_range(0, len(STYLE_OPTIONS.head_style) - 1)
-	values.arm_style = rng.randi_range(0, len(STYLE_OPTIONS.arm_style) - 1)
-	values.shoulder_style = rng.randi_range(0, len(STYLE_OPTIONS.shoulder_style) - 1)
-	values.weapon = rng.randi_range(0, len(STYLE_OPTIONS.weapon) - 1)
-	values.thruster = rng.randi_range(0, len(STYLE_OPTIONS.thruster) - 1)
-	# Colours: pick a coordinated chassis/panel pair, then a complementary accent.
-	var chassis_h := rng.randf()
-	var chassis := Color.from_hsv(chassis_h, rng.randf_range(0.25, 0.55), rng.randf_range(0.22, 0.42))
-	var panel_h := fmod(chassis_h + rng.randf_range(0.0, 0.5), 1.0)
-	var panel := Color.from_hsv(panel_h, rng.randf_range(0.45, 0.8), rng.randf_range(0.55, 0.8))
-	var accent_h := fmod(chassis_h + 0.5, 1.0)
-	var accent := Color.from_hsv(accent_h, 0.85, 0.95)
-	values.chassis = chassis
-	values.panel = panel
-	values.accent = accent
-	values.cockpit = Color.from_hsv(fmod(chassis_h + 0.55, 1.0), 0.5, 0.95)
-	values.frame = Color.from_hsv(chassis_h, 0.25, 0.08)
+	values.height = rng.randf_range(0.92, 1.12)
+	values.bulk = rng.randf_range(0.9, 1.15)
+	var names := COLOURWAYS.keys()
+	var base: Dictionary = COLOURWAYS[names[rng.randi_range(0, names.size() - 1)]]
+	for role in COLOUR_ROLES:
+		values[role] = _jitter(base[role], rng)
+	for key in STYLE_OPTIONS:
+		values[key] = rng.randi_range(0, STYLE_OPTIONS[key].size() - 1)
 	values.seed = rng.randi()
 
 
+func _jitter(color: Color, rng: RandomNumberGenerator) -> Color:
+	var hue := fposmod(color.h + rng.randf_range(-0.02, 0.02), 1.0)
+	var sat := clampf(color.s + rng.randf_range(-0.05, 0.05), 0.0, 1.0)
+	var val := clampf(color.v + rng.randf_range(-0.06, 0.06), 0.0, 1.0)
+	return Color.from_hsv(hue, sat, val)
+
+
+## Apply a curated preset: its colourway, plus any loadout overrides it lists.
 func apply_preset(index: int) -> void:
 	if index < 0 or index >= PRESETS.size():
 		return
 	var preset: Dictionary = PRESETS[index]
+	var colourway: Dictionary = COLOURWAYS[preset.colourway]
+	for role in colourway:
+		values[role] = colourway[role]
 	for key in preset:
-		if key == "name":
+		if key == "name" or key == "colourway":
 			continue
 		values[key] = preset[key]
 
