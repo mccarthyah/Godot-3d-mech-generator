@@ -120,6 +120,7 @@ func _materials(p: Dictionary) -> Dictionary:
 	return {
 		"chassis": MechMaterials.chassis(p.chassis),
 		"panel": MechMaterials.panel(p.panel),
+		"armor": MechMaterials.armor(p.accent),
 		"frame": MechMaterials.frame(p.frame),
 		"accent": MechMaterials.accent(p.accent),
 		"cockpit": MechMaterials.cockpit(p.cockpit),
@@ -155,9 +156,9 @@ func rebuild(p: Dictionary) -> void:
 	var torso_style := int(p.get("torso_style", 0))
 	var head_style := int(p.get("head_style", 0))
 	var arm_style := int(p.get("arm_style", 1))
-	var shoulder_style := int(p.get("shoulder_style", 1))
+	var shoulder_style := int(p.get("shoulder_style", 4))
 	var weapon := int(p.get("weapon", 0))
-	var thruster := int(p.get("thruster", 1))
+	var thruster := int(p.get("thruster", 0))
 
 	var footH := FOOT_H * H
 	var shinLen := SHIN_LEN * leg_len * H
@@ -189,7 +190,8 @@ func _build_torso(parent: Node3D, M: Dictionary, H: float, bulk: float, style: i
 		2: w *= 1.1; d *= 1.1      # hunched
 		3: w *= 0.78; d *= 0.82    # slim
 	part(parent, box(w * 1.7, 0.24 * H, d * 1.7), Vector3(0, 0.04 * H, 0), Vector3.ONE, M.chassis, "torso")
-	part(parent, box(w * 2.0, torsoTop * 0.66, d * 2.0), Vector3(0, torsoTop * 0.48, -0.01 * H), Vector3.ONE, M.panel, "torso")
+	part(parent, box(w * 2.0, torsoTop * 0.66, d * 2.0), Vector3(0, torsoTop * 0.48, -0.01 * H), Vector3.ONE, M.chassis, "torso")
+	part(parent, box(w * 1.7, torsoTop * 0.46, 0.05 * bulk), Vector3(0, torsoTop * 0.5, d + 0.02 * bulk), Vector3.ONE, M.armor, "trim")
 	part(parent, box(w * 1.5, 0.16 * H, d * 1.5), Vector3(0, torsoTop * 0.88, 0), Vector3.ONE, M.chassis, "torso")
 	part(parent, box(w * 2.02, 0.05 * H, d * 2.02), Vector3(0, torsoTop * 0.42, 0), Vector3.ONE, M.accent, "trim")
 	part(parent, box(w * 0.5, 0.16 * H, d * 0.3), Vector3(0, torsoTop * 0.52, d * 1.7), Vector3.ONE, M.glow, "light")
@@ -199,6 +201,9 @@ func _build_torso(parent: Node3D, M: Dictionary, H: float, bulk: float, style: i
 
 func _build_head(parent: Node3D, M: Dictionary, bulk: float, style: int) -> void:
 	var r := 0.15 * bulk
+	if style == 0:
+		_build_helmet(parent, M, r)
+		return
 	part(parent, sph(r), Vector3(0, HEAD_H * 0.55, 0), Vector3.ONE, M.cockpit, "head")
 	part(parent, tor(r * 0.7, r * 1.05), Vector3(0, HEAD_H * 0.3, 0), Vector3.ONE, M.frame, "head")
 	part(parent, box(r * 1.7, HEAD_H * 0.3, r * 0.7), Vector3(0, HEAD_H * 0.55, r * 0.75), Vector3.ONE, M.frame, "head")
@@ -214,16 +219,24 @@ func _build_head(parent: Node3D, M: Dictionary, bulk: float, style: int) -> void
 				part(parent, cone(0.05 * bulk, 0.3 * bulk), Vector3(s * r * 0.7, HEAD_H * 1.0, -r * 0.2), Vector3.ONE, M.frame, "head", Vector3(s * 0.4, 0, 0))
 
 
+func _build_helmet(parent: Node3D, M: Dictionary, r: float) -> void:
+	part(parent, box(r * 2.1, HEAD_H * 0.62, r * 1.8), Vector3(0, HEAD_H * 0.5, 0), Vector3.ONE, M.chassis, "head")
+	part(parent, box(r * 1.6, HEAD_H * 0.22, r * 0.14), Vector3(0, HEAD_H * 0.52, r * 0.92), Vector3.ONE, M.cockpit, "light")
+	part(parent, box(r * 1.9, HEAD_H * 0.1, r * 0.5), Vector3(0, HEAD_H * 0.14, r * 0.5), Vector3.ONE, M.frame, "head")
+	part(parent, box(r * 1.5, HEAD_H * 0.1, r * 1.3), Vector3(0, HEAD_H * 0.86, 0), Vector3.ONE, M.frame, "head")
+
+
 func _build_legs(parent: Node3D, M: Dictionary, H: float, bulk: float, hipHalf: float, thighLen: float, shinLen: float, footH: float, base_style: int) -> void:
 	for side in [-1.0, 1.0]:
 		var hip := pivot(parent, Vector3(side * hipHalf, 0, 0))
 		hips.append(hip)
 		part(hip, sph(0.10 * bulk), Vector3.ZERO, Vector3.ONE, M.frame, "joint")
-		part(hip, cyl(0.10 * bulk, thighLen, 18), Vector3(0, -thighLen * 0.5, 0), Vector3.ONE, M.chassis, "leg")
+		part(hip, cyl(0.10 * bulk, thighLen, 18), Vector3(0, -thighLen * 0.5, 0), Vector3.ONE, M.panel, "leg")
 		var knee := pivot(hip, Vector3(0, -thighLen, 0))
 		knees.append(knee)
 		part(knee, sph(0.085 * bulk), Vector3.ZERO, Vector3.ONE, M.frame, "joint")
-		part(knee, cyl(0.082 * bulk, shinLen, 18), Vector3(0, -shinLen * 0.5, 0), Vector3.ONE, M.panel, "leg")
+		part(knee, cyl(0.082 * bulk, shinLen, 18), Vector3(0, -shinLen * 0.5, 0), Vector3.ONE, M.chassis, "leg")
+		part(knee, box(0.15 * bulk, 0.15 * bulk, 0.08 * bulk), Vector3(0, -0.01 * bulk, 0.1 * bulk), Vector3.ONE, M.armor, "joint")
 		var ankle := pivot(knee, Vector3(0, -shinLen, 0))
 		ankles.append(ankle)
 		_build_foot(ankle, M, H, bulk, footH, base_style)
@@ -238,7 +251,7 @@ func _build_foot(ankle: Node3D, M: Dictionary, H: float, bulk: float, footH: flo
 			var fw := 0.20 * bulk
 			var fd := 0.30 * bulk
 			part(ankle, box(fw * 2.0, footH, fd * 2.0), Vector3(0, -footH * 0.5, fd * 0.45), Vector3.ONE, M.chassis, "foot")
-			part(ankle, box(fw * 1.2, footH * 0.7, fd * 0.7), Vector3(0, -footH * 0.85, fd * 1.2), Vector3.ONE, M.panel, "foot")
+			part(ankle, box(fw * 1.2, footH * 0.7, fd * 0.7), Vector3(0, -footH * 0.85, fd * 1.2), Vector3.ONE, M.frame, "foot")
 			part(ankle, cyl(0.07 * bulk, footH * 0.9, 14), Vector3(0, -footH * 0.4, -fd * 0.2), Vector3.ONE, M.frame, "joint")
 		1: # Reverse joint: forward wedge foot.
 			part(ankle, box(0.18 * bulk, footH * 0.8, 0.42 * bulk), Vector3(0, -footH * 0.4, 0.14 * bulk), Vector3.ONE, M.chassis, "foot")
@@ -266,6 +279,14 @@ func _build_shoulders(parent: Node3D, M: Dictionary, H: float, bulk: float, tors
 			3:
 				part(sh, box(0.16 * bulk, 0.14 * bulk, 0.22 * bulk), Vector3(0, 0, -0.1 * bulk), Vector3.ONE, M.chassis, "shoulder")
 				part(sh, cyl(0.05 * bulk, 0.12 * bulk, 12), Vector3(0, 0, -0.22 * bulk), Vector3.ONE, M.glow, "light", Vector3(PI / 2.0, 0, 0))
+			4:
+				# Armour block with a tilted, vented pod on top (reference look).
+				part(sh, box(0.2 * bulk, 0.2 * bulk, 0.22 * bulk), Vector3(0, -0.02 * bulk, 0), Vector3.ONE, M.armor, "shoulder")
+				var pod := pivot(sh, Vector3(side * 0.03 * bulk, 0.18 * bulk, -0.02 * bulk))
+				pod.rotation.z = -side * 0.2
+				part(pod, box(0.14 * bulk, 0.22 * bulk, 0.18 * bulk), Vector3.ZERO, Vector3.ONE, M.frame, "shoulder")
+				for y in [-0.06, 0.0, 0.06]:
+					part(pod, box(0.1 * bulk, 0.02 * bulk, 0.01 * bulk), Vector3(0, y * bulk + 0.02 * bulk, 0.095 * bulk), Vector3.ONE, M.panel, "shoulder")
 		if arm_style == 0:
 			continue
 		var elbow := pivot(sh, Vector3(0, -0.22 * bulk, 0))

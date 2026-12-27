@@ -10,8 +10,17 @@ extends RefCounted
 static func chassis(color: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = color
-	m.metallic = 0.78
-	m.roughness = 0.42
+	m.metallic = 0.35
+	m.roughness = 0.45
+	return m
+
+
+## Painted, non-emissive armour plate (yellow in the reference look).
+static func armor(color: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = color
+	m.metallic = 0.2
+	m.roughness = 0.38
 	return m
 
 
