@@ -52,6 +52,15 @@ jobs:
           "$RUNNER_TEMP/godot/godot" --headless --path . --import
           "$RUNNER_TEMP/godot/godot" --headless --path . --export-release "Web" build/web/index.html
 
+      - name: Smoke-run main scene (fail on script errors)
+        run: |
+          set -uo pipefail
+          "$RUNNER_TEMP/godot/godot" --headless --path . --quit-after 120 > smoke.log 2>&1 || true
+          cat smoke.log
+          if grep -q "SCRIPT ERROR\|Parse Error\|Compile Error" smoke.log; then
+            echo "Script errors found in main scene"; exit 1
+          fi
+
       - name: Verify export
         run: |
           set -euo pipefail
