@@ -1,0 +1,69 @@
+name: Mech Web Export
+
+on:
+  push:
+    branches: [arena/bc802894-godot-3d-mech-generator]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download Godot 4.8-stable
+        run: |
+          curl -fL -o /tmp/godot.zip "https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip"
+          unzip -o /tmp/godot.zip -d /tmp/godot
+          mv /tmp/godot/Godot_v4.8-stable_linux.x86_64 godot
+          chmod +x godot
+          ./godot --version
+
+      - name: Install export templates
+        run: |
+          curl -fL -o /tmp/templates.tpz "https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_export_templates.tpz"
+          mkdir -p ~/.local/share/godot/export_templates/4.8.stable
+          unzip -o /tmp/templates.tpz -d /tmp/tpl
+          SRC=$(find /tmp/tpl -name 'web_nothreads_release.zip' -exec dirname {} \; | head -n1)
+          cp -r "$SRC"/. ~/.local/share/godot/export_templates/4.8.stable/
+          ls ~/.local/share/godot/export_templates/4.8.stable/
+
+      - name: Export Web (threadless, static-host friendly)
+        run: |
+          mkdir -p build/web
+          xvfb-run -a ./godot --headless --path . --export-release "Web" build/web/index.html
+
+      - name: Verify export
+        run: |
+          grep -aq "mech_studio" build/web/index.pck && echo "pck contains mech_studio scene"
+          grep -aq "Godot Mech Generator" build/web/index.html && echo "html title present"
+          ls -la build/web
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
