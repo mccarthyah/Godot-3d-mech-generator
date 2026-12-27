@@ -25,8 +25,10 @@ const SHOOT_REPEATS := 3
 const WALK_SHOOT_WALK_REPEATS := 3
 const WALK_SHOOT_SHOOT_REPEATS := 4
 ## Multiplies the knee rotation in Walk, so the legs bend more.
-const KNEE_BEND_GAIN := 1.6
-const KNEE_BONES := ["KneeL", "KneeR"]
+const KNEE_GAINS := {"KneeL": 1.6, "KneeR": 1.6}
+## The left-hand cannon is skinned to HandL. The baked Shoot lifted the shoulder
+## so the barrel pointed straight up; these gains keep it level at the peak.
+const AIM_GAINS := {"ShoulderL": 0.1, "ElbowL": 0.5}
 ## Bones the Walk and Shoot clip takes from the Shoot clip (left arm and head).
 const SHOOT_BONES := ["ShoulderL", "ElbowL", "Head"]
 
@@ -183,8 +185,8 @@ func _build_clip_library(player: AnimationPlayer) -> void:
 	var source := player.get_animation_library("")
 	if source == null or not source.has_animation("Walk") or not source.has_animation("Shoot"):
 		return
-	var walk := _scale_knees(source.get_animation("Walk").duplicate(true), KNEE_BEND_GAIN)
-	var shoot_cycle := source.get_animation("Shoot")
+	var walk := _scale_rotations(source.get_animation("Walk").duplicate(true), KNEE_GAINS)
+	var shoot_cycle := _scale_rotations(source.get_animation("Shoot").duplicate(true), AIM_GAINS)
 	var walk_cycle := walk
 	var lib := AnimationLibrary.new()
 	for clip in ["Idle", "Jump", "Punch", "Duck"]:
@@ -209,11 +211,13 @@ func _build_clip_library(player: AnimationPlayer) -> void:
 	player.add_animation_library("", lib)
 
 
-## Scales the knee rotation keys by [param gain] (slerp from rest, so the angle grows).
-func _scale_knees(anim: Animation, gain: float) -> Animation:
+## Scales each bone's rotation keys by its gain in [param gains] (slerp from
+## rest, so the angle scales). Bones not listed are left alone.
+func _scale_rotations(anim: Animation, gains: Dictionary) -> Animation:
 	for i in anim.get_track_count():
-		if anim.track_get_type(i) != Animation.TYPE_ROTATION_3D or _bone_of(anim, i) not in KNEE_BONES:
+		if anim.track_get_type(i) != Animation.TYPE_ROTATION_3D or not gains.has(_bone_of(anim, i)):
 			continue
+		var gain: float = gains[_bone_of(anim, i)]
 		for k in anim.track_get_key_count(i):
 			var q: Quaternion = anim.track_get_key_value(i, k)
 			anim.track_set_key_value(i, k, Quaternion.IDENTITY.slerp(q, gain))
