@@ -21,16 +21,13 @@ const KIT_SCALE := 0.4
 ## Shoot" is built at runtime from the Walk legs and the Shoot arm.
 const CLIPS: Array[String] = ["Idle", "Walk", "Jump", "Punch", "Shoot", "Duck", "Walk and Shoot"]
 
-## Shoot repeats its baked cycle this many times per play.
-const SHOOT_REPEATS := 3
-## Walk and Shoot runs 3 walk cycles against 4 shoot cycles so both loop together.
-const WALK_SHOOT_WALK_REPEATS := 3
-const WALK_SHOOT_SHOOT_REPEATS := 4
+## Walk and Shoot runs 5 walk cycles (5 x 1.2 s) over one 6 s shoot pass, so both loop together.
+const WALK_SHOOT_WALK_REPEATS := 5
 ## The model calls its weapon arm L. HandL is aimed after composing the clips.
-const SHOOT_BONES := ["ShoulderL", "ElbowL", "Head"]
+const SHOOT_BONES := ["Chest", "Head", "ShoulderL", "ElbowL", "HandL"]
 
 ## Clip name -> length in seconds (after the build-time changes above).
-const CLIP_LENGTHS := {"Idle": 2.0, "Walk": 1.2, "Jump": 1.2, "Punch": 0.8, "Shoot": 2.7, "Duck": 1.4, "Walk and Shoot": 3.6}
+const CLIP_LENGTHS := {"Idle": 2.0, "Walk": 1.2, "Jump": 1.2, "Punch": 0.8, "Shoot": 6.0, "Duck": 1.4, "Walk and Shoot": 6.0}
 const LOOP_CLIPS := ["Idle", "Walk", "Walk and Shoot"]
 
 ## Reference material colours (sRGB), used to recognise a part's paint role
@@ -195,16 +192,18 @@ func _build_clip_library(player: AnimationPlayer, chassis: Chassis, armed: bool)
 	if source == null or not source.has_animation("Walk") or not source.has_animation("Shoot"):
 		return
 	var lib := AnimationLibrary.new()
-	for clip in ["Idle", "Jump", "Punch", "Duck", "Walk", "Shoot"]:
+	for clip in ["Idle", "Jump", "Punch", "Duck", "Walk"]:
 		var anim := source.get_animation(clip).duplicate(true) as Animation
 		chassis.animate(anim, clip == "Walk", clip == "Jump")
 		lib.add_animation(clip, anim)
+	# Shoot is a 6 s sequence on the idle base (three idle cycles), not a repeated pulse.
+	var idle := lib.get_animation("Idle")
+	var shoot_cycle := _tile(idle, idle.length, 3)
+	chassis.stage_shoot(shoot_cycle)
+	lib.add_animation("Shoot", shoot_cycle)
 	var walk_cycle := lib.get_animation("Walk")
-	var shoot_cycle := lib.get_animation("Shoot")
-	lib.remove_animation("Shoot")
-	lib.add_animation("Shoot", _tile(shoot_cycle, shoot_cycle.length, SHOOT_REPEATS))
 	var walk_track_src := _tile(walk_cycle, walk_cycle.length, WALK_SHOOT_WALK_REPEATS)
-	var shoot_track_src := _tile(shoot_cycle, shoot_cycle.length, WALK_SHOOT_SHOOT_REPEATS)
+	var shoot_track_src := shoot_cycle
 	var combo := Animation.new()
 	combo.length = walk_track_src.length
 	combo.loop_mode = Animation.LOOP_LINEAR
@@ -218,6 +217,10 @@ func _build_clip_library(player: AnimationPlayer, chassis: Chassis, armed: bool)
 	if armed:
 		for clip in CLIPS:
 			chassis.aim(lib.get_animation(clip))
+	else:
+		# Gun-less builds still keep the hand's fingers down while the arm is raised.
+		for clip in ["Shoot", "Walk and Shoot"]:
+			chassis.aim(lib.get_animation(clip), false)
 	for name in player.get_animation_library_list():
 		player.remove_animation_library(name)
 	player.add_animation_library("", lib)

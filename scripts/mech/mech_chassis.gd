@@ -182,9 +182,60 @@ func _guard(anim: Animation) -> void:
 				anim.track_set_key_value(track, key, q.slerp(guard, weight))
 
 
-func aim(anim: Animation) -> void:
+## Shoot timeline, in seconds: raise, shot, sweep, shot, reload, shot, lower.
+## Poses are Euler angles for Chest, Head, ShoulderL and ElbowL. Values
+## follow the baked Shoot pose (aim: shoulder -1.26, elbow -0.21).
+const SHOOT_LENGTH := 6.0
+const SHOOT_FPS := 25
+const SHOOT_POSES := {
+	"rest": {"Chest": Vector3.ZERO, "Head": Vector3.ZERO, "ShoulderL": Vector3.ZERO, "ElbowL": Vector3.ZERO},
+	"aim": {"Chest": Vector3(0, 0.14, 0), "Head": Vector3(0, -0.14, 0), "ShoulderL": Vector3(-1.26, 0.58, -0.6), "ElbowL": Vector3(-0.21, 0, 0)},
+	"kick": {"Chest": Vector3(-0.07, 0.14, 0), "Head": Vector3(0, -0.14, 0), "ShoulderL": Vector3(-1.17, 0.43, -0.47), "ElbowL": Vector3(-0.35, 0, 0)},
+	"left": {"Chest": Vector3(0, 0.45, 0), "Head": Vector3(0, -0.3, 0), "ShoulderL": Vector3(-1.26, 0.58, -0.6), "ElbowL": Vector3(-0.21, 0, 0)},
+	"right": {"Chest": Vector3(0, -0.35, 0), "Head": Vector3(0, 0.25, 0), "ShoulderL": Vector3(-1.26, 0.58, -0.6), "ElbowL": Vector3(-0.21, 0, 0)},
+	"reload": {"Chest": Vector3(0.1, 0, 0), "Head": Vector3(0.15, 0, 0), "ShoulderL": Vector3(-0.45, 0.35, -0.25), "ElbowL": Vector3(-1.5, 0, 0)},
+	"half": {"Chest": Vector3(0, 0.07, 0), "Head": Vector3(0, -0.05, 0), "ShoulderL": Vector3(-0.7, 0.3, -0.3), "ElbowL": Vector3(-0.8, 0, 0)},
+}
+const SHOOT_KEYS := [
+	[0.0, "rest"], [0.7, "aim"], [1.0, "kick"], [1.25, "aim"],
+	[1.6, "left"], [2.2, "right"], [2.6, "aim"],
+	[2.9, "kick"], [3.15, "aim"],
+	[3.5, "reload"], [4.3, "reload"], [4.8, "aim"],
+	[5.0, "kick"], [5.25, "aim"], [5.6, "half"], [6.0, "rest"],
+]
+
+
+## Rebuilds a Shoot clip on an idle base. Only the weapon arm, torso and head
+## are keyed; legs and body keep the idle motion, so the sequence is not a loop.
+func stage_shoot(anim: Animation) -> void:
+	var bones := ["Chest", "Head", "ShoulderL", "ElbowL"]
+	var tracks := {}
+	for bone in bones:
+		tracks[bone] = _track(anim, bone, Animation.TYPE_ROTATION_3D)
+	var samples := roundi(SHOOT_LENGTH * SHOOT_FPS)
+	for i in samples + 1:
+		var time := SHOOT_LENGTH * i / samples
+		var from: Array = SHOOT_KEYS[0]
+		var to: Array = SHOOT_KEYS[SHOOT_KEYS.size() - 1]
+		for k in range(SHOOT_KEYS.size() - 1):
+			if time >= SHOOT_KEYS[k][0] and time <= SHOOT_KEYS[k + 1][0]:
+				from = SHOOT_KEYS[k]
+				to = SHOOT_KEYS[k + 1]
+				break
+		var span: float = float(to[0]) - float(from[0])
+		var w := 0.0 if span <= 0.0 else smoothstep(0.0, 1.0, (time - float(from[0])) / span)
+		for bone in bones:
+			var a: Vector3 = SHOOT_POSES[from[1]][bone]
+			var b: Vector3 = SHOOT_POSES[to[1]][bone]
+			anim.rotation_track_insert_key(tracks[bone], time, Quaternion.from_euler(a.lerp(b, w)))
+	if style >= Type.QUAD:
+		_guard(anim)
+
+
+func aim(anim: Animation, barrel := true) -> void:
 	# Cancel the entire chain's lateral rotation, including torso twist
 	# in Walk and Shoot. Only pitch down while the weapon is lowered.
+	# Without a barrel the hand keeps its rest orientation, so fingers stay down.
 	if style < Type.QUAD:
 		# Keep a slight elbow bend so the cuff and barrel form one line.
 		var elbow := anim.find_track(NodePath(PATH + "ElbowL"), Animation.TYPE_ROTATION_3D)
@@ -214,6 +265,9 @@ func aim(anim: Animation) -> void:
 		var parent := Quaternion.IDENTITY
 		for track in chain:
 			parent *= anim.rotation_track_interpolate(track, time)
+		if not barrel:
+			anim.rotation_track_insert_key(wrist, time, parent.inverse())
+			continue
 		var raised := (parent * Vector3.DOWN).z
 		var pitch := acos(clampf(raised, 0.38, 1.0)) * (1.0 - smoothstep(0.82, 0.97, raised))
 		anim.rotation_track_insert_key(wrist, time, parent.inverse() * Quaternion(Vector3.RIGHT, pitch))

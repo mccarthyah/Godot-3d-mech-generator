@@ -109,8 +109,8 @@ func _check_gaits(mech: Builder) -> void:
 				mech.sample_export_pose(clip, time)
 				var aim := rig.get_bone_global_pose(wrist).basis.z
 				_check(absf(aim.x) < 0.003, "Barrel yaw %s %s %s" % [style, clip, aim])
-				if clip in ["Shoot", "Walk and Shoot"] and i == 14:
-					_check(aim.z > 0.99, "Gun not level")
+				if clip in ["Shoot", "Walk and Shoot"] and _is_aim_hold(time):
+					_check(aim.z > 0.99, "Gun not level at %.2f" % time)
 				if clip != "Walk":
 					continue
 				var y := rig.get_bone_global_pose(rig.find_bone("Pelvis")).origin.y
@@ -133,6 +133,14 @@ func _check_gaits(mech: Builder) -> void:
 		if count:
 			_check(peak > 0.4 and highest - lowest > 0.13, "Missing stomp")
 		await process_frame
+
+
+## Shoot holds the aim pose at these times (see SHOOT_KEYS in mech_chassis.gd).
+func _is_aim_hold(time: float) -> bool:
+	for hold in [1.25, 2.6, 3.15, 4.8, 5.25]:
+		if absf(time - hold) < 0.001:
+			return true
+	return false
 
 
 func _check_binding(mech: Node, title: String, bone: String) -> void:
