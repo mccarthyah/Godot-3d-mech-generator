@@ -425,7 +425,7 @@ func _lerp_ch(a: Dictionary, b: Dictionary, t: float) -> Dictionary:
 			var arr := []
 			var vb = b.get(k, va)
 			for i in va.size():
-				var bb := va[i] if (vb is Array and vb.size() > i) else va[i]
+				var bb = vb[i] if (vb is Array and vb.size() > i) else va[i]
 				arr.append(lerpf(va[i], float(bb), t))
 			out[k] = arr
 		else:
