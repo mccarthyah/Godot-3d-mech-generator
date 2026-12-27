@@ -31,6 +31,10 @@ const DEFAULTS := {
 	"exhaust": 1,
 	"ears": 1,
 	"visor": 0,
+	"shoulder_armor": 1,
+	"knee_plates": 1,
+	"flank_plates": 1,
+	"bolts": 1,
 	"seed": 0,
 }
 
@@ -41,7 +45,16 @@ const STYLE_OPTIONS := {
 	"exhaust": ["No back exhaust", "Back exhaust"],
 	"ears": ["No ear fins", "Ear fins"],
 	"visor": ["Glowing visor", "Dark visor"],
+	"shoulder_armor": ["Bare shoulders", "Shoulder armour"],
+	"knee_plates": ["Bare knees", "Knee shields"],
+	"flank_plates": ["No flank plates", "Flank plates"],
+	"bolts": ["Smooth plating", "Bolted plating"],
 }
+
+## Option keys that are usually on in a randomized build (plating), and the
+## chance of each being on when randomized.
+const PLATING_KEYS := ["shoulder_armor", "knee_plates", "flank_plates", "bolts"]
+const PLATING_ON_CHANCE := 0.7
 
 ## Slider bounds (shared by UI + randomize).
 const RANGES := {
@@ -128,14 +141,17 @@ func randomize_look(seed_value: int = -1) -> void:
 		rng.randomize()
 	else:
 		rng.seed = seed_value
-	values.height = rng.randf_range(0.92, 1.12)
-	values.bulk = rng.randf_range(0.9, 1.15)
+	values.height = rng.randf_range(RANGES.height[0], RANGES.height[1])
+	values.bulk = rng.randf_range(RANGES.bulk[0], RANGES.bulk[1])
 	var names := COLOURWAYS.keys()
 	var base: Dictionary = COLOURWAYS[names[rng.randi_range(0, names.size() - 1)]]
 	for role in COLOUR_ROLES:
 		values[role] = _jitter(base[role], rng)
 	for key in STYLE_OPTIONS:
-		values[key] = rng.randi_range(0, STYLE_OPTIONS[key].size() - 1)
+		if key in PLATING_KEYS:
+			values[key] = 1 if rng.randf() < PLATING_ON_CHANCE else 0
+		else:
+			values[key] = rng.randi_range(0, STYLE_OPTIONS[key].size() - 1)
 	values.seed = rng.randi()
 
 

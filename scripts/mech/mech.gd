@@ -40,6 +40,10 @@ const OPTIONAL_GROUPS := {
 	"hazard": ["hazard"],
 	"exhaust": ["back exhaust", "exhaust rim", "exhaust opening"],
 	"ears": ["ear"],
+	"shoulder_armor": ["shoulder armor"],
+	"knee_plates": ["knee shield", "knee cap side"],
+	"flank_plates": ["chest side", "abdomen plate"],
+	"bolts": ["chest bolt", "side bolt", "thigh bolt", "knee bolt", "shoulder bolt"],
 }
 
 signal returned_to_base(clip: String)

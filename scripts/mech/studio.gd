@@ -10,7 +10,7 @@ const MechSpriteDialog = preload("res://scripts/mech/mech_sprite_dialog.gd")
 const ACCENT := Color("70d6cd")
 
 const FLOAT_KEYS := ["height", "bulk"]
-const STYLE_KEYS := ["missiles", "gun", "hazard", "exhaust", "ears", "visor"]
+const STYLE_KEYS := ["missiles", "gun", "hazard", "exhaust", "ears", "visor", "shoulder_armor", "knee_plates", "flank_plates", "bolts"]
 const COLOUR_KEYS := ["blue", "yellow", "white", "dark", "glow"]
 const COLOUR_TITLES := {"blue": "Body", "yellow": "Armour", "white": "Thighs", "dark": "Frame", "glow": "Visor"}
 const SWATCHES := [Color("ad2149"), Color("da6b29"), Color("dbac45"), Color("237658"),
@@ -41,7 +41,7 @@ var layer_root: CanvasLayer
 var nav_grid: GridContainer
 var swatch_grids: Array[GridContainer] = []
 var animations: OptionButton
-var seed_box: SpinBox
+var ui_scale := 1.0
 var export_status: Label
 var exporter = preload("res://scripts/mech/mech_asset_export.gd").new()
 var history: Array[Dictionary] = []
@@ -267,6 +267,12 @@ func _build_ui() -> void:
 
 
 func _build_body(box: VBoxContainer) -> void:
+	var dice_top := Button.new()
+	dice_top.text = "Randomize build"
+	dice_top.custom_minimum_size.y = 56
+	dice_top.add_theme_font_size_override("font_size", 20)
+	box.add_child(dice_top)
+	dice_top.pressed.connect(_randomize)
 	_label(box, "Proportions")
 	for key in FLOAT_KEYS:
 		control_labels[key] = _label(box, key.capitalize())
@@ -375,23 +381,12 @@ func _build_presets(box: VBoxContainer) -> void:
 	apply.pressed.connect(func():
 		params.apply_preset(presets.selected)
 		_sync_controls())
-	_label(box, "Random seed")
-	seed_box = SpinBox.new()
-	seed_box.max_value = 2147483647
-	seed_box.value = 12345
-	seed_box.custom_minimum_size = Vector2(0, 52)
-	seed_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	seed_box.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	seed_box.get_line_edit().add_theme_font_size_override("font_size", 24)
-	box.add_child(seed_box)
 	var dice := Button.new()
-	dice.text = "Randomize look"
+	dice.text = "Randomize build"
 	dice.custom_minimum_size = Vector2(0, 56)
 	dice.add_theme_font_size_override("font_size", 20)
 	box.add_child(dice)
-	dice.pressed.connect(func():
-		params.randomize_look(int(seed_box.value))
-		_sync_controls())
+	dice.pressed.connect(_randomize)
 	_label(box, "Save slots")
 	var slot_grid := GridContainer.new()
 	slot_grid.columns = 3
@@ -458,6 +453,7 @@ func _choose_export_path() -> void:
 		if not dialog.visible:
 			dialog.queue_free())
 	add_child(dialog)
+	_size_menu(dialog, ui_scale)
 	dialog.popup_centered()
 
 
@@ -468,12 +464,19 @@ func _choose_model_path() -> void:
 	dialog.add_filter("*.glb", "3D model")
 	dialog.current_file = "mech.glb"
 	add_child(dialog)
+	_size_menu(dialog, ui_scale)
 	dialog.file_selected.connect(func(path: String):
 		dialog.queue_free()
 		var clips: Array[String] = ["Idle", "Walk", "Run", "Jump", "Attack", "Aim"]
 		export_status.text = "Model: " + error_string(exporter.export_model(params.to_dict().duplicate(), path, clips)))
 	dialog.canceled.connect(dialog.queue_free)
 	dialog.popup_centered_ratio(0.7)
+
+
+## One-tap random build: fresh random seed, no seed entry. Undo reverts it.
+func _randomize() -> void:
+	params.randomize_look()
+	_sync_controls()
 
 
 func _restore_history(redo: bool) -> void:
@@ -505,7 +508,7 @@ func _apply_layout(portrait: bool) -> void:
 	var vp_size: Vector2 = get_viewport().get_visible_rect().size
 	is_portrait = portrait
 	if portrait:
-		var sheet_height := roundf(vp_size.y * 0.48)
+		var sheet_height := roundf(vp_size.y * 0.5)
 		studio_panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 		studio_panel.offset_left = 6
 		studio_panel.offset_right = -6
@@ -522,9 +525,10 @@ func _apply_layout(portrait: bool) -> void:
 	nav_grid.visible = true
 	page_picker.visible = false
 	nav_grid.columns = 3
+	ui_scale = _ui_scale_for(portrait)
 	for grid in swatch_grids:
 		grid.columns = 4 if portrait else 5
-	_size_menu(studio_panel, portrait)
+	_size_menu(studio_panel, ui_scale)
 	_update_camera()
 	_update_camera.call_deferred()
 
@@ -536,36 +540,49 @@ func _bind_slider_value(slider: HSlider, label: Label) -> void:
 	label.set_meta("slider_title", title)
 
 
-func _size_menu(node: Node, portrait: bool) -> void:
+## Touch-friendly scale: phones and tablets get larger text, taller controls
+## and wider scrollbars. Desktop keeps the compact sizes.
+func _ui_scale_for(portrait: bool) -> float:
+	var touch := DisplayServer.is_touchscreen_available() or OS.has_feature("mobile") \
+		or OS.has_feature("web_android") or OS.has_feature("web_ios")
+	if touch:
+		return 1.35 if portrait else 1.2
+	return 1.15 if portrait else 1.0
+
+
+## Applies [param scale] to every control under [param node]. Font sizes and
+## minimum touch-target heights are all set here, so one pass resizes the UI.
+func _size_menu(node: Node, s: float) -> void:
 	if node is Label:
-		node.add_theme_font_size_override("font_size", 16 if portrait else 15)
+		node.add_theme_font_size_override("font_size", roundi((20 if node == heading else 16) * s))
 		if node == heading:
 			node.autowrap_mode = TextServer.AUTOWRAP_OFF
 			node.clip_text = true
 	elif node is BaseButton or node is LineEdit or node is SpinBox or node is HSlider:
-		node.custom_minimum_size.y = 42 if portrait else 40
-		node.add_theme_font_size_override("font_size", 15 if portrait else 14)
+		node.custom_minimum_size.y = roundf(44.0 * s)
+		node.add_theme_font_size_override("font_size", roundi(16 * s))
 		if node is OptionButton:
 			node.fit_to_longest_item = false
 			node.clip_text = true
 			var popup: PopupMenu = node.get_popup()
-			popup.add_theme_font_size_override("font_size", 16 if portrait else 15)
-			popup.add_theme_constant_override("v_separation", 8 if portrait else 6)
+			popup.add_theme_font_size_override("font_size", roundi(17 * s))
+			popup.add_theme_constant_override("v_separation", roundi(10 * s))
+			popup.add_theme_constant_override("item_height", roundi(40 * s))
 		elif node is Button:
 			node.clip_text = true
 		if node is SpinBox:
-			node.get_line_edit().add_theme_font_size_override("font_size", 15 if portrait else 14)
+			node.get_line_edit().add_theme_font_size_override("font_size", roundi(16 * s))
 	if node is HSlider:
 		var track := StyleBoxFlat.new()
 		track.bg_color = Color("536681")
-		track.content_margin_top = 4
-		track.content_margin_bottom = 4
+		track.content_margin_top = roundf(5 * s)
+		track.content_margin_bottom = roundf(5 * s)
 		node.add_theme_stylebox_override("slider", track)
 	if node is ScrollContainer:
-		node.scroll_deadzone = 12
-		node.get_v_scroll_bar().custom_minimum_size.x = 8
+		node.scroll_deadzone = roundi(12 * s)
+		node.get_v_scroll_bar().custom_minimum_size.x = roundf(12 * s)
 	for child in node.get_children():
-		_size_menu(child, portrait)
+		_size_menu(child, s)
 
 
 func _select_category(category: String) -> void:
