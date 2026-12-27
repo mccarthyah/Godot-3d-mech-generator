@@ -26,9 +26,6 @@ const WALK_SHOOT_WALK_REPEATS := 3
 const WALK_SHOOT_SHOOT_REPEATS := 4
 ## Multiplies the knee rotation in Walk, so the legs bend more.
 const KNEE_GAINS := {"KneeL": 1.6, "KneeR": 1.6}
-## The right-arm cannon is skinned to the HandL bone (the rig names the model's own left, which is the mech's right). The baked Shoot lifted the shoulder
-## so the barrel pointed straight up; these gains keep it level at the peak.
-const AIM_GAINS := {"ShoulderL": 0.1, "ElbowL": 0.5}
 ## Bones the Walk and Shoot clip takes from the Shoot clip (left arm and head).
 const SHOOT_BONES := ["ShoulderL", "ElbowL", "Head"]
 
@@ -98,6 +95,7 @@ func rebuild(p: Dictionary) -> void:
 	var skeletons: Array = root.find_children("*", "Skeleton3D", true, false)
 	if not skeletons.is_empty():
 		skeleton = skeletons[0] as Skeleton3D
+		_mount_gun_on_forearm(root, skeleton)
 	var players: Array = root.find_children("*", "AnimationPlayer", true, false)
 	if not players.is_empty():
 		player = players[0] as AnimationPlayer
@@ -177,6 +175,42 @@ func _base_name(part_name: String) -> String:
 	return out.strip_edges()
 
 
+## The right-arm cannon sits at 90 degrees to the forearm in the reference rig,
+## so raising the arm swings the barrel up. Turn the hand's rest pose about the
+## wrist so the barrel runs along the forearm: the gun then points forward when
+## the arm comes up to shoulder height. The skin follows the rotation.
+func _mount_gun_on_forearm(root: Node, skel: Skeleton3D) -> void:
+	var hand := skel.find_bone("HandL")
+	var elbow := skel.find_bone("ElbowL")
+	if hand < 0 or elbow < 0:
+		return
+	var body := Vector3.ZERO
+	var muzzle := Vector3.ZERO
+	var nb := 0
+	var nm := 0
+	var to_skel := skel.global_transform.affine_inverse()
+	for node in root.find_children("*", "MeshInstance3D", true, false):
+		var item := node as MeshInstance3D
+		var centre := to_skel * (item.global_transform * item.get_aabb().get_center())
+		if item.name == "gun body" or item.name == "gun top":
+			body += centre
+			nb += 1
+		elif item.name == "muzzle rim" or item.name == "muzzle bore":
+			muzzle += centre
+			nm += 1
+	if nb == 0 or nm == 0:
+		return
+	var barrel := ((muzzle / nm) - (body / nb)).normalized()
+	var hand_g := skel.get_bone_global_rest(hand)
+	var elbow_g := skel.get_bone_global_rest(elbow)
+	var forearm := (hand_g.origin - elbow_g.origin).normalized()
+	var turn := Basis(Quaternion(barrel, forearm))
+	# Pose, not rest: the clips never key the hand, so this holds in every clip.
+	var rest_local := skel.get_bone_rest(hand).basis
+	var wanted_local := elbow_g.basis.inverse() * turn * hand_g.basis
+	skel.set_bone_pose_rotation(hand, (rest_local.inverse() * wanted_local).get_rotation_quaternion())
+
+
 # === Animation =============================================================
 
 ## Replaces the instance's clips with derived copies. The GLB's own animations
@@ -186,7 +220,7 @@ func _build_clip_library(player: AnimationPlayer) -> void:
 	if source == null or not source.has_animation("Walk") or not source.has_animation("Shoot"):
 		return
 	var walk := _scale_rotations(source.get_animation("Walk").duplicate(true), KNEE_GAINS)
-	var shoot_cycle := _scale_rotations(source.get_animation("Shoot").duplicate(true), AIM_GAINS)
+	var shoot_cycle := source.get_animation("Shoot")
 	var walk_cycle := walk
 	var lib := AnimationLibrary.new()
 	for clip in ["Idle", "Jump", "Punch", "Duck"]:
