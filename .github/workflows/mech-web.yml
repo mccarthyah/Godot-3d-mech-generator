@@ -21,22 +21,23 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Download Godot 4.8-stable
+      - name: Install gdown
+        run: pip install --quiet gdown
+
+      - name: Download Godot 4.8-stable from Google Drive
         run: |
-          curl -fL -o /tmp/godot.zip "https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip"
+          gdown "1E2iLgh14upuDQ8-ICvqCK08tId1xvvfb" -O /tmp/godot.zip
           unzip -o /tmp/godot.zip -d /tmp/godot
           mv /tmp/godot/Godot_v4.8-stable_linux.x86_64 godot
           chmod +x godot
           ./godot --version
 
-      - name: Install export templates
+      - name: Install web (nothreads) export template from Google Drive
         run: |
-          curl -fL -o /tmp/templates.tpz "https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_export_templates.tpz"
           mkdir -p ~/.local/share/godot/export_templates/4.8.stable
-          unzip -o /tmp/templates.tpz -d /tmp/tpl
-          SRC=$(find /tmp/tpl -name 'web_nothreads_release.zip' -exec dirname {} \; | head -n1)
-          cp -r "$SRC"/. ~/.local/share/godot/export_templates/4.8.stable/
-          ls ~/.local/share/godot/export_templates/4.8.stable/
+          # Drive file is the reconstructed web-only template (web_nothreads_release).
+          gdown "1PdS48DSAKvzkAwT7sVLoFYLUF4c6lSCS" -O ~/.local/share/godot/export_templates/4.8.stable/web_nothreads_release.zip
+          ls -la ~/.local/share/godot/export_templates/4.8.stable/
 
       - name: Export Web (threadless, static-host friendly)
         run: |
