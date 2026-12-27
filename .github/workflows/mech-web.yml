@@ -71,6 +71,7 @@ jobs:
             --rendering-method gl_compatibility --path . \
             --script res://tools/capture_mech.gd -- "$RUNNER_TEMP/preview/mech.png" || true
           ls -la "$RUNNER_TEMP/preview"
+          mkdir -p build/web/preview && cp "$RUNNER_TEMP/preview/"*.png build/web/preview/ || true
 
       - name: Upload preview screenshots
         uses: actions/upload-artifact@v4
