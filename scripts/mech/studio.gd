@@ -343,7 +343,7 @@ func _build_appearance(box: VBoxContainer) -> void:
 func _build_motion(box: VBoxContainer) -> void:
 	_label(box, "Animation clip")
 	animations = OptionButton.new()
-	for clip in ["Idle", "Walk", "Jump", "Punch", "Shoot", "Duck"]:
+	for clip in Mech.CLIPS:
 		animations.add_item(clip)
 	_style_control(animations, 54.0, 18)
 	box.add_child(animations)
@@ -448,7 +448,7 @@ func _build_export(box: VBoxContainer) -> void:
 func _choose_export_path() -> void:
 	var dialog := MechSpriteDialog.new()
 	dialog.values = params.to_dict().duplicate(true)
-	dialog.available = ["Idle", "Walk", "Run", "Jump", "Attack", "Aim"]
+	dialog.available = Mech.CLIPS.duplicate()
 	dialog.visibility_changed.connect(func():
 		if not dialog.visible:
 			dialog.queue_free())
@@ -467,7 +467,7 @@ func _choose_model_path() -> void:
 	_size_menu(dialog, ui_scale)
 	dialog.file_selected.connect(func(path: String):
 		dialog.queue_free()
-		var clips: Array[String] = ["Idle", "Walk", "Run", "Jump", "Attack", "Aim"]
+		var clips: Array[String] = Mech.CLIPS.duplicate()
 		export_status.text = "Model: " + error_string(exporter.export_model(params.to_dict().duplicate(), path, clips)))
 	dialog.canceled.connect(dialog.queue_free)
 	dialog.popup_centered_ratio(0.7)

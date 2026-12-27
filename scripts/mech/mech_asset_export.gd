@@ -44,7 +44,7 @@ static func layout(clip: String, pixels: int, fps: int, directions: int = 8) -> 
 	return {"file": files[0], "files": files, "frames_per_sheet": per_page,
 		"frames": count, "columns": columns,
 		"rows_per_direction": rows, "duration": duration, "fps": count / duration,
-		"loop": clip in ["Idle", "Walk", "Run"]}
+		"loop": clip in Builder.LOOP_CLIPS}
 
 
 static func frame_rect(info: Dictionary, pixels: int, direction: int, frame: int) -> Rect2i:
@@ -285,7 +285,7 @@ func export_model(values: Dictionary, path: String, clips: Array = [], fps: int 
 		for clip: String in clips:
 			var animation := Animation.new()
 			animation.length = model.export_duration(clip)
-			animation.loop_mode = Animation.LOOP_LINEAR if clip in ["Idle", "Walk", "Run"] else Animation.LOOP_NONE
+			animation.loop_mode = Animation.LOOP_LINEAR if clip in Builder.LOOP_CLIPS else Animation.LOOP_NONE
 			var tracks: Array[int] = []
 			for node in nodes:
 				for type in [Animation.TYPE_POSITION_3D, Animation.TYPE_ROTATION_3D, Animation.TYPE_SCALE_3D]:

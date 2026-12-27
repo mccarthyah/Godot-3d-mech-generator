@@ -15,9 +15,24 @@ const KIT := preload("res://assets/mech/industrial_mech_rigged.glb")
 ## The model is about 4.6 units tall; this maps it to roughly 1.85 m.
 const KIT_SCALE := 0.4
 
-## Clip name -> length in seconds. Matches the clips baked into the GLB.
-const CLIP_LENGTHS := {"Idle": 2.0, "Walk": 1.2, "Jump": 1.2, "Punch": 0.8, "Shoot": 0.9, "Duck": 1.4}
-const LOOP_CLIPS := ["Idle", "Walk"]
+## Clips the studio offers. The first seven are baked in the GLB; "Walk and
+## Shoot" is built at runtime from the Walk legs and the Shoot arm.
+const CLIPS: Array[String] = ["Idle", "Walk", "Jump", "Punch", "Shoot", "Duck", "Walk and Shoot"]
+
+## Shoot repeats its baked cycle this many times per play.
+const SHOOT_REPEATS := 3
+## Walk and Shoot runs 3 walk cycles against 4 shoot cycles so both loop together.
+const WALK_SHOOT_WALK_REPEATS := 3
+const WALK_SHOOT_SHOOT_REPEATS := 4
+## Multiplies the knee rotation in Walk, so the legs bend more.
+const KNEE_BEND_GAIN := 1.6
+const KNEE_BONES := ["KneeL", "KneeR"]
+## Bones the Walk and Shoot clip takes from the Shoot clip (left arm and head).
+const SHOOT_BONES := ["ShoulderL", "ElbowL", "Head"]
+
+## Clip name -> length in seconds (after the build-time changes above).
+const CLIP_LENGTHS := {"Idle": 2.0, "Walk": 1.2, "Jump": 1.2, "Punch": 0.8, "Shoot": 2.7, "Duck": 1.4, "Walk and Shoot": 3.6}
+const LOOP_CLIPS := ["Idle", "Walk", "Walk and Shoot"]
 
 ## Reference material colours (sRGB), used to recognise a part's paint role
 ## when the importer does not keep the material name.
@@ -86,6 +101,7 @@ func rebuild(p: Dictionary) -> void:
 		player = players[0] as AnimationPlayer
 		player.animation_finished.connect(_on_animation_finished)
 		player.speed_scale = playback_speed
+		_build_clip_library(player)
 		for clip in CLIP_LENGTHS:
 			if player.has_animation(clip):
 				var anim := player.get_animation(clip)
@@ -160,6 +176,87 @@ func _base_name(part_name: String) -> String:
 
 
 # === Animation =============================================================
+
+## Replaces the instance's clips with derived copies. The GLB's own animations
+## are never edited, so each rebuild starts from the baked data.
+func _build_clip_library(player: AnimationPlayer) -> void:
+	var source := player.get_animation_library("")
+	if source == null or not source.has_animation("Walk") or not source.has_animation("Shoot"):
+		return
+	var walk := _scale_knees(source.get_animation("Walk").duplicate(true), KNEE_BEND_GAIN)
+	var shoot_cycle := source.get_animation("Shoot")
+	var walk_cycle := walk
+	var lib := AnimationLibrary.new()
+	for clip in ["Idle", "Jump", "Punch", "Duck"]:
+		if source.has_animation(clip):
+			lib.add_animation(clip, source.get_animation(clip).duplicate(true))
+	lib.add_animation("Walk", walk)
+	lib.add_animation("Shoot", _tile(shoot_cycle, shoot_cycle.length, SHOOT_REPEATS))
+	var walk_track_src := _tile(walk_cycle, walk_cycle.length, WALK_SHOOT_WALK_REPEATS)
+	var shoot_track_src := _tile(shoot_cycle, shoot_cycle.length, WALK_SHOOT_SHOOT_REPEATS)
+	var combo := Animation.new()
+	combo.length = walk_track_src.length
+	combo.loop_mode = Animation.LOOP_LINEAR
+	for i in walk_track_src.get_track_count():
+		if _bone_of(walk_track_src, i) not in SHOOT_BONES:
+			_append_track(combo, walk_track_src, i)
+	for i in shoot_track_src.get_track_count():
+		if _bone_of(shoot_track_src, i) in SHOOT_BONES:
+			_append_track(combo, shoot_track_src, i)
+	lib.add_animation("Walk and Shoot", combo)
+	for name in player.get_animation_library_list():
+		player.remove_animation_library(name)
+	player.add_animation_library("", lib)
+
+
+## Scales the knee rotation keys by [param gain] (slerp from rest, so the angle grows).
+func _scale_knees(anim: Animation, gain: float) -> Animation:
+	for i in anim.get_track_count():
+		if anim.track_get_type(i) != Animation.TYPE_ROTATION_3D or _bone_of(anim, i) not in KNEE_BONES:
+			continue
+		for k in anim.track_get_key_count(i):
+			var q: Quaternion = anim.track_get_key_value(i, k)
+			anim.track_set_key_value(i, k, Quaternion.IDENTITY.slerp(q, gain))
+	return anim
+
+
+## Repeats one cycle [param repeats] times into a new looping animation. The
+## last key returns to the cycle's first pose, so the join is seamless.
+func _tile(src: Animation, cycle: float, repeats: int) -> Animation:
+	var out := Animation.new()
+	out.length = cycle * repeats
+	out.loop_mode = Animation.LOOP_LINEAR
+	for i in src.get_track_count():
+		var t := out.add_track(src.track_get_type(i))
+		out.track_set_path(t, src.track_get_path(i))
+		out.track_set_interpolation_type(t, src.track_get_interpolation_type(i))
+		var keys := src.track_get_key_count(i)
+		if keys == 0:
+			continue
+		for r in repeats:
+			for k in keys:
+				var kt := src.track_get_key_time(i, k)
+				if kt >= cycle - 0.0001:
+					continue
+				out.track_insert_key(t, kt + r * cycle, src.track_get_key_value(i, k), src.track_get_key_transition(i, k))
+		out.track_insert_key(t, out.length, src.track_get_key_value(i, 0), 1.0)
+	return out
+
+
+func _append_track(dst: Animation, src: Animation, index: int) -> void:
+	var t := dst.add_track(src.track_get_type(index))
+	dst.track_set_path(t, src.track_get_path(index))
+	dst.track_set_interpolation_type(t, src.track_get_interpolation_type(index))
+	for k in src.track_get_key_count(index):
+		dst.track_insert_key(t, src.track_get_key_time(index, k), src.track_get_key_value(index, k), src.track_get_key_transition(index, k))
+
+
+## Bone name of a track path such as "world/Skeleton3D:KneeL".
+func _bone_of(anim: Animation, index: int) -> String:
+	var path := String(anim.track_get_path(index))
+	var colon := path.rfind(":")
+	return path.substr(colon + 1) if colon >= 0 else path
+
 
 func play_motion(clip: String) -> void:
 	if player == null or not player.has_animation(clip):

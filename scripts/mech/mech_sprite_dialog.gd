@@ -55,9 +55,9 @@ func _ready() -> void:
 	content.add_child(_settings)
 	sets = {"All animations": available, "Movement": [], "Battle": []}
 	for clip in available:
-		if clip in ["Idle", "Walk", "Run", "Jump"]:
+		if clip in ["Idle", "Walk", "Jump", "Duck", "Walk and Shoot"]:
 			sets["Movement"].append(clip)
-		elif clip in ["Attack", "Aim"]:
+		elif clip in ["Punch", "Shoot"]:
 			sets["Battle"].append(clip)
 	_set = _choice("Animation set", sets.keys(), 0)
 	var presets := []
@@ -190,7 +190,7 @@ func _describe() -> void:
 	_summary.text = "%d × %d px per frame   ·   %d frames across %d directions\n" % [pixels, pixels, count * directions, directions]
 	_summary.text += "%d PNG%s   ·   Largest sheet %d × %d px\n" % [
 		files, "" if files == 1 else "s", largest.x, largest.y]
-	_summary.text += "Idle, Walk and Run loop. Other animations play once."
+	_summary.text += "Looping: Idle, Walk, Walk and Shoot. Other animations play once."
 
 
 func _reset() -> void:
