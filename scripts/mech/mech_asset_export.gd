@@ -204,8 +204,9 @@ func _setup(values: Dictionary, clips: Array, pixels: int, pitch: int, anchor: V
 		_view.add_child(model)
 		model.set_process(false)
 		model.rebuild(values)
-		model.basis = tilt * Basis(Vector3.UP, d * TAU / direction_count)
-		model.position = Vector3((d % grid.x) - 1.5, (grid.y - 1) * 0.5 - (d >> 2), 0) * span - model.basis * center
+		var orientation := tilt * Basis(Vector3.UP, d * TAU / direction_count)
+		model.basis = orientation * model.basis
+		model.position = Vector3((d % grid.x) - 1.5, (grid.y - 1) * 0.5 - (d >> 2), 0) * span - orientation * center
 		_models.append(model)
 
 
@@ -266,6 +267,9 @@ func export_model(values: Dictionary, path: String, clips: Array = [], fps: int 
 	# the StandardMaterial3D palette survives the glTF round-trip.
 	for child in model.find_children("*", "MeshInstance3D", true, false):
 		var instance := child as MeshInstance3D
+		if not instance.visible:
+			instance.free()
+			continue
 		if instance.mesh == null or instance.material_override == null:
 			continue
 		var mesh := instance.mesh.duplicate() as Mesh
@@ -273,39 +277,18 @@ func export_model(values: Dictionary, path: String, clips: Array = [], fps: int 
 			mesh.surface_set_material(surface, instance.material_override)
 		instance.mesh = mesh
 		instance.material_override = null
-	if not clips.is_empty():
-		var player := AnimationPlayer.new()
-		player.name = "MechAnimations"
-		model.add_child(player)
-		var library := AnimationLibrary.new()
-		var nodes := model.find_children("*", "Node3D", true, false)
-		for i in nodes.size():
-			if not nodes[i] is Skeleton3D:
-				nodes[i].name = "Part_%04d" % i
-		for clip: String in clips:
-			var animation := Animation.new()
-			animation.length = model.export_duration(clip)
-			animation.loop_mode = Animation.LOOP_LINEAR if clip in Builder.LOOP_CLIPS else Animation.LOOP_NONE
-			var tracks: Array[int] = []
-			for node in nodes:
-				for type in [Animation.TYPE_POSITION_3D, Animation.TYPE_ROTATION_3D, Animation.TYPE_SCALE_3D]:
-					var track := animation.add_track(type)
-					animation.track_set_path(track, model.get_path_to(node))
-					tracks.append(track)
-			var steps := maxi(1, ceili(animation.length * fps))
-			for frame in range(steps + 1):
-				var time := animation.length * float(frame) / steps
-				model.sample_export_pose(clip, 0.0 if frame == steps and animation.loop_mode == Animation.LOOP_LINEAR else time)
-				for i in nodes.size():
-					var node := nodes[i] as Node3D
-					animation.position_track_insert_key(tracks[i * 3], time, node.position)
-					animation.rotation_track_insert_key(tracks[i * 3 + 1], time, node.quaternion)
-					animation.scale_track_insert_key(tracks[i * 3 + 2], time, node.scale)
-			library.add_animation(clip, animation)
-		player.add_animation_library("", library)
-		model.sample_export_pose("Idle", 0.0)
+	# The kit already has bone tracks. Baking mesh node transforms would
+	# duplicate the clips and record stationary nodes instead of the poses.
+	if clips.is_empty():
+		model.player.free()
+	else:
+		var library := model.player.get_animation_library("")
+		for name in library.get_animation_list():
+			if String(name) not in clips:
+				library.remove_animation(name)
 	var doc := GLTFDocument.new()
 	var state := GLTFState.new()
+	state.bake_fps = fps
 	var err := doc.append_from_scene(model, state)
 	if err == OK:
 		err = doc.write_to_filesystem(state, path)

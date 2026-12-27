@@ -10,12 +10,14 @@ extends Node3D
 ## exporter and the GLB exporter all sample the same clips.
 
 const MechMaterials = preload("res://scripts/mech/mech_materials.gd")
+const Equipment := preload("res://scripts/mech/mech_equipment.gd")
+const Chassis := preload("res://scripts/mech/mech_chassis.gd")
 const KIT := preload("res://assets/mech/industrial_mech_rigged.glb")
 
 ## The model is about 4.6 units tall; this maps it to roughly 1.85 m.
 const KIT_SCALE := 0.4
 
-## Clips the studio offers. The first seven are baked in the GLB; "Walk and
+## Clips the studio offers. The first six are baked in the GLB; "Walk and
 ## Shoot" is built at runtime from the Walk legs and the Shoot arm.
 const CLIPS: Array[String] = ["Idle", "Walk", "Jump", "Punch", "Shoot", "Duck", "Walk and Shoot"]
 
@@ -24,9 +26,7 @@ const SHOOT_REPEATS := 3
 ## Walk and Shoot runs 3 walk cycles against 4 shoot cycles so both loop together.
 const WALK_SHOOT_WALK_REPEATS := 3
 const WALK_SHOOT_SHOOT_REPEATS := 4
-## Multiplies the knee rotation in Walk, so the legs bend more.
-const KNEE_GAINS := {"KneeL": 1.6, "KneeR": 1.6}
-## Bones the Walk and Shoot clip takes from the Shoot clip (left arm and head).
+## The model calls its weapon arm L. HandL is aimed after composing the clips.
 const SHOOT_BONES := ["ShoulderL", "ElbowL", "Head"]
 
 ## Clip name -> length in seconds (after the build-time changes above).
@@ -95,26 +95,34 @@ func rebuild(p: Dictionary) -> void:
 	var skeletons: Array = root.find_children("*", "Skeleton3D", true, false)
 	if not skeletons.is_empty():
 		skeleton = skeletons[0] as Skeleton3D
-		_mount_gun_on_forearm(root, skeleton)
+
 	var players: Array = root.find_children("*", "AnimationPlayer", true, false)
 	if not players.is_empty():
 		player = players[0] as AnimationPlayer
 		player.animation_finished.connect(_on_animation_finished)
 		player.speed_scale = playback_speed
-		_build_clip_library(player)
-		for clip in CLIP_LENGTHS:
-			if player.has_animation(clip):
-				var anim := player.get_animation(clip)
-				anim.loop_mode = Animation.LOOP_LINEAR if clip in LOOP_CLIPS else Animation.LOOP_NONE
 
 	var cache := {}
-	for node in root.find_children("*", "MeshInstance3D", true, false):
+	var items := root.find_children("*", "MeshInstance3D", true, false)
+	for node in items:
 		var item := node as MeshInstance3D
 		var role := _role_of(item)
 		if not cache.has(role):
 			cache[role] = _material_for(role, p)
 		item.material_override = cache[role]
 		item.visible = _is_visible(item.name, p)
+	if skeleton == null or player == null:
+		push_error("Mech kit requires a skeleton and animation player")
+		return
+	var kit := Equipment.new()
+	kit.fit(items, cache, p)
+	var chassis := Chassis.new()
+	chassis.build(skeleton, kit, root.find_children("*", "MeshInstance3D", true, false), p)
+	_build_clip_library(player, chassis, bool(p.get("gun", 1)))
+	for clip in CLIP_LENGTHS:
+		if player.has_animation(clip):
+			var anim := player.get_animation(clip)
+			anim.loop_mode = Animation.LOOP_LINEAR if clip in LOOP_CLIPS else Animation.LOOP_NONE
 
 	motion = "Idle"
 	base_motion = "Idle"
@@ -160,9 +168,12 @@ func _material_for(role: String, p: Dictionary) -> Material:
 
 func _is_visible(part_name: String, p: Dictionary) -> bool:
 	var base := _base_name(part_name)
+	var plate := {"side bolt": "flank_plates", "shoulder bolt": "shoulder_armor", "knee bolt": "knee_plates"}
+	if plate.has(base) and not int(p.get(plate[base], 1)):
+		return false
 	for option in OPTIONAL_GROUPS:
 		if base in OPTIONAL_GROUPS[option]:
-			return int(p.get(option, 1)) == 1
+			return int(p.get(option, 1)) > 0
 	return true
 
 
@@ -175,58 +186,22 @@ func _base_name(part_name: String) -> String:
 	return out.strip_edges()
 
 
-## The right-arm cannon sits at 90 degrees to the forearm in the reference rig,
-## so raising the arm swings the barrel up. Turn the hand's rest pose about the
-## wrist so the barrel runs along the forearm: the gun then points forward when
-## the arm comes up to shoulder height. The skin follows the rotation.
-func _mount_gun_on_forearm(root: Node, skel: Skeleton3D) -> void:
-	var hand := skel.find_bone("HandL")
-	var elbow := skel.find_bone("ElbowL")
-	if hand < 0 or elbow < 0:
-		return
-	var body := Vector3.ZERO
-	var muzzle := Vector3.ZERO
-	var nb := 0
-	var nm := 0
-	var to_skel := skel.global_transform.affine_inverse()
-	for node in root.find_children("*", "MeshInstance3D", true, false):
-		var item := node as MeshInstance3D
-		var centre := to_skel * (item.global_transform * item.get_aabb().get_center())
-		if item.name == "gun body" or item.name == "gun top":
-			body += centre
-			nb += 1
-		elif item.name == "muzzle rim" or item.name == "muzzle bore":
-			muzzle += centre
-			nm += 1
-	if nb == 0 or nm == 0:
-		return
-	var barrel := ((muzzle / nm) - (body / nb)).normalized()
-	var hand_g := skel.get_bone_global_rest(hand)
-	var elbow_g := skel.get_bone_global_rest(elbow)
-	var forearm := (hand_g.origin - elbow_g.origin).normalized()
-	var turn := Basis(Quaternion(barrel, forearm))
-	# Pose, not rest: the clips never key the hand, so this holds in every clip.
-	var rest_local := skel.get_bone_rest(hand).basis
-	var wanted_local := elbow_g.basis.inverse() * turn * hand_g.basis
-	skel.set_bone_pose_rotation(hand, (rest_local.inverse() * wanted_local).get_rotation_quaternion())
-
-
 # === Animation =============================================================
 
 ## Replaces the instance's clips with derived copies. The GLB's own animations
 ## are never edited, so each rebuild starts from the baked data.
-func _build_clip_library(player: AnimationPlayer) -> void:
+func _build_clip_library(player: AnimationPlayer, chassis: Chassis, armed: bool) -> void:
 	var source := player.get_animation_library("")
 	if source == null or not source.has_animation("Walk") or not source.has_animation("Shoot"):
 		return
-	var walk := _scale_rotations(source.get_animation("Walk").duplicate(true), KNEE_GAINS)
-	var shoot_cycle := source.get_animation("Shoot")
-	var walk_cycle := walk
 	var lib := AnimationLibrary.new()
-	for clip in ["Idle", "Jump", "Punch", "Duck"]:
-		if source.has_animation(clip):
-			lib.add_animation(clip, source.get_animation(clip).duplicate(true))
-	lib.add_animation("Walk", walk)
+	for clip in ["Idle", "Jump", "Punch", "Duck", "Walk", "Shoot"]:
+		var anim := source.get_animation(clip).duplicate(true) as Animation
+		chassis.animate(anim, clip == "Walk", clip == "Jump")
+		lib.add_animation(clip, anim)
+	var walk_cycle := lib.get_animation("Walk")
+	var shoot_cycle := lib.get_animation("Shoot")
+	lib.remove_animation("Shoot")
 	lib.add_animation("Shoot", _tile(shoot_cycle, shoot_cycle.length, SHOOT_REPEATS))
 	var walk_track_src := _tile(walk_cycle, walk_cycle.length, WALK_SHOOT_WALK_REPEATS)
 	var shoot_track_src := _tile(shoot_cycle, shoot_cycle.length, WALK_SHOOT_SHOOT_REPEATS)
@@ -240,22 +215,12 @@ func _build_clip_library(player: AnimationPlayer) -> void:
 		if _bone_of(shoot_track_src, i) in SHOOT_BONES:
 			_append_track(combo, shoot_track_src, i)
 	lib.add_animation("Walk and Shoot", combo)
+	if armed:
+		for clip in CLIPS:
+			chassis.aim(lib.get_animation(clip))
 	for name in player.get_animation_library_list():
 		player.remove_animation_library(name)
 	player.add_animation_library("", lib)
-
-
-## Scales each bone's rotation keys by its gain in [param gains] (slerp from
-## rest, so the angle scales). Bones not listed are left alone.
-func _scale_rotations(anim: Animation, gains: Dictionary) -> Animation:
-	for i in anim.get_track_count():
-		if anim.track_get_type(i) != Animation.TYPE_ROTATION_3D or not gains.has(_bone_of(anim, i)):
-			continue
-		var gain: float = gains[_bone_of(anim, i)]
-		for k in anim.track_get_key_count(i):
-			var q: Quaternion = anim.track_get_key_value(i, k)
-			anim.track_set_key_value(i, k, Quaternion.IDENTITY.slerp(q, gain))
-	return anim
 
 
 ## Repeats one cycle [param repeats] times into a new looping animation. The

@@ -1,0 +1,143 @@
+extends SceneTree
+## godot --headless --path . --script res://tests/mech_generation_test.gd
+
+const Params := preload("res://scripts/mech/mech_params.gd")
+const Builder := preload("res://scripts/mech/mech.gd")
+const Exporter := preload("res://scripts/mech/mech_asset_export.gd")
+
+var failures := 0
+
+
+func _init() -> void:
+	_run.call_deferred()
+
+
+func _check(ok: bool, message: String) -> void:
+	if not ok:
+		push_error(message)
+		failures += 1
+
+
+func _run() -> void:
+	var p := Params.new()
+	for roll in 128:
+		p.randomize_look(roll)
+		var first := p.to_dict()
+		p.reset()
+		p.randomize_look(first.seed)
+		_check(first == p.values and first.seed == roll, "Replay failed for %d" % roll)
+		for key in Params.RANGES:
+			var bounds: Array = Params.RANGES[key]
+			_check(bounds[0] <= first[key] and first[key] <= bounds[1], key)
+		for key in Params.STYLE_OPTIONS:
+			_check(first[key] >= 0 and first[key] < Params.STYLE_OPTIONS[key].size(), key)
+	p.randomize_look()
+	var roll := p.to_dict()
+	p.randomize_look(roll.seed)
+	_check(roll == p.values, "Fresh seed did not replay")
+	var slot := "test_%d_%d" % [OS.get_process_id(), Time.get_ticks_usec()]
+	_check(p.save_slot(slot), "Save")
+	p.reset()
+	_check(p.load_slot(slot), "Load")
+	_check(p.delete_slot(slot), "Clean up")
+	for role in Params.COLOUR_ROLES:
+		_check(p.values[role] == roll[role], "Colour changed on load: " + role)
+	p.from_dict({"blue": "(0.2, 0.4, 0.7, 1.0)"})
+	_check(p.values.blue == Color(0.2, 0.4, 0.7) and p.values.armor_scale == 1.0, "Legacy slot")
+
+	var mech := Builder.new()
+	root.add_child(mech)
+	for i in Params.PRESETS.size():
+		p.apply_preset(i)
+		var design := p.to_dict()
+		p.randomize_look(i)
+		p.apply_preset(i)
+		_check(design == p.values, "Preset inherited previous build")
+		mech.rebuild(design)
+		for clip in Builder.CLIPS:
+			mech.sample_export_pose(clip, mech.export_duration(clip) * 0.45)
+			_check(mech.motion == clip, clip)
+		for item: MeshInstance3D in mech.find_children("*", "MeshInstance3D", true, false):
+			if item.visible:
+				_check(item.mesh.surface_get_format(0) & Mesh.ARRAY_FORMAT_NORMAL != 0, item.name)
+		if design.gun == 0:
+			_check_binding(mech, "Left hand palm", "HandL")
+		if design.gun == 2:
+			_check_binding(mech, "Twin muzzle bore", "HandL")
+		if design.sensor == 1:
+			_check_binding(mech, "Mast", "Head")
+		if design.missiles == 2:
+			_check_binding(mech, "Rack strut", "Chest")
+		await process_frame
+	mech.rebuild({"shoulder_armor": 0, "flank_plates": 0, "knee_plates": 0, "bolts": 1})
+	for group in ["shoulder bolt*", "side bolt*", "knee bolt*"]:
+		for bolt in mech.find_children(group, "MeshInstance3D", true, false):
+			_check(not bolt.visible, "Floating bolt")
+	await _check_gaits(mech)
+	mech.free()
+
+	var exporter := Exporter.new()
+	root.add_child(exporter)
+	p.apply_preset(6)
+	var path := "user://" + slot + ".glb"
+	_check(exporter.export_model(p.to_dict(), path, Builder.CLIPS) == OK, "GLB export")
+	var state := GLTFState.new()
+	_check(GLTFDocument.new().append_from_file(path, state) == OK, "GLB read")
+	_check(state.json.get("animations", []).size() == Builder.CLIPS.size(), "GLB clips")
+	_check(state.json.has("skins"), "Missing skin")
+	_check(state.json.skins[0].joints.size() == 34, "Hex walker joints missing")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	exporter.free()
+	print("Mech generation checks: %d failures" % failures)
+	quit(int(failures > 0))
+
+
+func _check_gaits(mech: Builder) -> void:
+	for style in Params.STYLE_OPTIONS.chassis.size():
+		mech.rebuild({"chassis": style, "gun": 2})
+		var rig := mech.skeleton
+		var count: int = [2, 2, 4, 6, 0][style]
+		var height: float = [0.43, 0.28, 0.19, 0.19, 0.0][style]
+		var wrist := rig.find_bone("HandL")
+		var peak := 0.0
+		var lowest := INF
+		var highest := -INF
+		for clip in ["Idle", "Walk", "Shoot", "Walk and Shoot"]:
+			var samples := roundi(mech.export_duration(clip) * 40)
+			for i in samples:
+				var time := i / 40.0
+				mech.sample_export_pose(clip, time)
+				var aim := rig.get_bone_global_pose(wrist).basis.z
+				_check(absf(aim.x) < 0.003, "Barrel yaw %s %s %s" % [style, clip, aim])
+				if clip in ["Shoot", "Walk and Shoot"] and i == 14:
+					_check(aim.z > 0.99, "Gun not level")
+				if clip != "Walk":
+					continue
+				var y := rig.get_bone_global_pose(rig.find_bone("Pelvis")).origin.y
+				lowest = minf(lowest, y)
+				highest = maxf(highest, y)
+				var planted := 0
+				for leg in count:
+					var bone: String = ["FootL", "FootR"][leg] if style == 0 else "Pad" + str(leg)
+					var pose := rig.get_bone_global_pose(rig.find_bone(bone))
+					var clearance := pose.origin.y - height
+					_check(clearance >= -0.004, "Foot clipping %d %.3f" % [style, clearance])
+					_check(pose.basis.y.y > 0.999, "Sole tilted")
+					peak = maxf(peak, clearance)
+					if clearance < 0.005:
+						planted += 1
+				_check(planted * 2 >= count, "No support %d %d %d" % [style, i, planted])
+				if style == 4:
+					var bogies := rig.get_bone_global_pose(rig.find_bone("Bogies"))
+					_check(absf(bogies.origin.y - 0.55) < 0.001, "Tracks lifted")
+		if count:
+			_check(peak > 0.4 and highest - lowest > 0.13, "Missing stomp")
+		await process_frame
+
+
+func _check_binding(mech: Node, title: String, bone: String) -> void:
+	var item := mech.find_child(title, true, false) as MeshInstance3D
+	_check(item != null and item.visible, title)
+	if item != null:
+		var arrays := item.mesh.surface_get_arrays(0)
+		_check(item.skin.get_bind_name(arrays[Mesh.ARRAY_BONES][0]) == bone, title + " binding")

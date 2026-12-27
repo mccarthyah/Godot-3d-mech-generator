@@ -9,13 +9,12 @@ const MechMaterials = preload("res://scripts/mech/mech_materials.gd")
 const MechSpriteDialog = preload("res://scripts/mech/mech_sprite_dialog.gd")
 const ACCENT := Color("70d6cd")
 
-const FLOAT_KEYS := ["height", "bulk"]
-const STYLE_KEYS := ["missiles", "gun", "hazard", "exhaust", "ears", "visor", "shoulder_armor", "knee_plates", "flank_plates", "bolts"]
 const COLOUR_KEYS := ["blue", "yellow", "white", "dark", "glow"]
 const COLOUR_TITLES := {"blue": "Body", "yellow": "Armour", "white": "Thighs", "dark": "Frame", "glow": "Visor"}
 const SWATCHES := [Color("ad2149"), Color("da6b29"), Color("dbac45"), Color("237658"),
 	Color("16888d"), Color("334d8f"), Color("6640a7"), Color("232339")]
 
+var seed_input := LineEdit.new()
 var params := MechParams.new()
 var mech: Mech
 var camera := Camera3D.new()
@@ -31,7 +30,7 @@ var category_buttons: Dictionary = {}
 var active_category := "Body"
 var yaw := 0.6
 var pitch := 0.18
-var distance := 6.0
+var distance := 5.55
 var dragging := false
 var studio_env: Environment
 var studio_panel: PanelContainer
@@ -57,7 +56,7 @@ func _ready() -> void:
 	env.background_color = Color("202d42")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("e4eaff")
-	env.ambient_light_energy = 0.65
+	env.ambient_light_energy = 0.56
 	env.ssao_enabled = true
 	env.ssao_radius = 0.45
 	env.ssao_intensity = 1.6
@@ -67,17 +66,21 @@ func _ready() -> void:
 	for angles in [Vector3(-45, -35, 0), Vector3(-30, 145, 0)]:
 		var light := DirectionalLight3D.new()
 		light.rotation_degrees = angles
-		light.light_energy = 1.1
+		light.light_energy = 0.78 if angles.y < 0 else 0.66
+		if angles.y < 0:
+			light.shadow_enabled = true
+			light.directional_shadow_max_distance = 14.0
+			light.shadow_opacity = 0.65
 		add_child(light)
 	var stage := MeshInstance3D.new()
 	var disc := CylinderMesh.new()
-	disc.top_radius = 1.65
-	disc.bottom_radius = 1.65
+	disc.top_radius = 1.92
+	disc.bottom_radius = 1.92
 	disc.height = 0.12
 	stage.mesh = disc
 	stage.position.y = -0.065
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color("52667f")
+	mat.albedo_color = Color("344560")
 	stage.material_override = mat
 	add_child(stage)
 	mech = Mech.new()
@@ -94,7 +97,10 @@ func _ready() -> void:
 
 
 func _update_camera() -> void:
-	var target := Vector3(0, 0.9, 0)
+	var center := 0.9
+	if int(params.values.chassis) >= 2:
+		center = 0.78
+	var target := Vector3(0, center * params.values.height, 0)
 	camera.position = target + Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch)) * distance
 	camera.look_at(target)
 	if studio_panel == null or not studio_panel.visible:
@@ -147,9 +153,11 @@ func _refresh() -> void:
 			history.pop_front()
 		future.clear()
 	last_snapshot = params.to_dict().duplicate(true)
+	var clip := mech.base_motion
 	mech.rebuild(params.to_dict())
-	mech.play_motion("Idle")
-	_select_motion_label("Idle")
+	_update_camera()
+	mech.play_motion(clip)
+	_select_motion_label(clip)
 
 
 func _label(box: VBoxContainer, title: String) -> Label:
@@ -203,6 +211,7 @@ func _build_ui() -> void:
 	shell.add_child(header_bar)
 	heading = Label.new()
 	heading.text = "Mech Studio"
+	heading.size_flags_stretch_ratio = 1.7
 	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	heading.add_theme_font_size_override("font_size", 20)
 	heading.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -273,14 +282,26 @@ func _build_body(box: VBoxContainer) -> void:
 	dice_top.add_theme_font_size_override("font_size", 20)
 	box.add_child(dice_top)
 	dice_top.pressed.connect(_randomize)
+	var row := HBoxContainer.new()
+	box.add_child(row)
+	seed_input.placeholder_text = "Build seed"
+	seed_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	seed_input.max_length = 10
+	row.add_child(seed_input)
+	var replay := Button.new()
+	replay.text = "Replay seed"
+	replay.custom_minimum_size.x = 124
+	row.add_child(replay)
+	replay.pressed.connect(_replay_seed)
+	seed_input.text_submitted.connect(func(_text: String): _replay_seed())
 	_label(box, "Proportions")
-	for key in FLOAT_KEYS:
-		control_labels[key] = _label(box, key.capitalize())
+	for key in MechParams.RANGES:
+		control_labels[key] = _label(box, "Armour size" if key == "armor_scale" else key.capitalize())
 		var slider := HSlider.new()
 		slider.custom_minimum_size.y = 52
 		slider.min_value = MechParams.RANGES[key][0]
 		slider.max_value = MechParams.RANGES[key][1]
-		slider.step = 0.025
+		slider.step = 0.01
 		slider.value = params.values[key]
 		box.add_child(slider)
 		controls[key] = slider
@@ -291,9 +312,9 @@ func _build_body(box: VBoxContainer) -> void:
 
 
 func _build_style(box: VBoxContainer) -> void:
-	_label(box, "Loadout")
-	for key in STYLE_KEYS:
-		control_labels[key] = _label(box, key.replace("_", " ").capitalize())
+	_label(box, "Frame and loadout")
+	for key in MechParams.STYLE_OPTIONS:
+		control_labels[key] = _label(box, "Head style" if key == "cab" else key.replace("_", " ").capitalize())
 		var option := OptionButton.new()
 		for title in MechParams.STYLE_OPTIONS[key]:
 			option.add_item(title)
@@ -370,8 +391,8 @@ func _build_motion(box: VBoxContainer) -> void:
 func _build_presets(box: VBoxContainer) -> void:
 	_label(box, "Design presets")
 	var presets := OptionButton.new()
-	for title in ["Guardian", "Striker", "Recon", "Brute"]:
-		presets.add_item(title)
+	for design in MechParams.PRESETS:
+		presets.add_item(design.name)
 	_style_control(presets, 54.0, 18)
 	box.add_child(presets)
 	var apply := Button.new()
@@ -473,7 +494,15 @@ func _choose_model_path() -> void:
 	dialog.popup_centered_ratio(0.7)
 
 
-## One-tap random build: fresh random seed, no seed entry. Undo reverts it.
+func _replay_seed() -> void:
+	if not seed_input.text.is_valid_int() or seed_input.text.to_int() < 0:
+		seed_input.clear()
+		seed_input.placeholder_text = "Enter digits only"
+		return
+	params.randomize_look(seed_input.text.to_int())
+	_sync_controls()
+
+
 func _randomize() -> void:
 	params.randomize_look()
 	_sync_controls()
@@ -604,6 +633,7 @@ func _show_page(title: String) -> void:
 
 
 func _sync_controls() -> void:
+	seed_input.text = str(int(params.values.seed)) if int(params.values.seed) >= 0 else ""
 	for key in controls:
 		var control: Control = controls[key]
 		if control is OptionButton:

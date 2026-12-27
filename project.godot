@@ -13,7 +13,7 @@ config_version=5
 config/name="Godot Mech Generator"
 config/description="A procedural 3D bipedal mech creator built with Godot 4."
 run/main_scene="res://scenes/mech_studio.tscn"
-config/features=PackedStringArray("4.8")
+config/features=PackedStringArray("4.7")
 config/icon="res://icon.png"
 
 [display]

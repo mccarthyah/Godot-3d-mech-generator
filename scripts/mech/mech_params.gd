@@ -16,6 +16,11 @@ const COLOUR_ROLES: Array[String] = ["blue", "yellow", "white", "dark", "steel",
 const DEFAULTS := {
 	"height": 1.0,
 	"bulk": 1.0,
+	"armor_scale": 1.0,
+	"chassis": 0,
+	"cab": 0,
+	"sensor": 0,
+	"breastplate": 0,
 	"blue": Color("3979b6"),
 	"yellow": Color("eeb23c"),
 	"white": Color("d8dce0"),
@@ -35,12 +40,16 @@ const DEFAULTS := {
 	"knee_plates": 1,
 	"flank_plates": 1,
 	"bolts": 1,
-	"seed": 0,
+	"seed": -1,
 }
 
 const STYLE_OPTIONS := {
-	"missiles": ["No missile pods", "Shoulder missile pods"],
-	"gun": ["No cannon", "Right-arm cannon"],
+	"chassis": ["Biped", "Reverse joint", "Quad walker", "Hex walker", "Tracks"],
+	"cab": ["Helmet", "Panoramic cockpit", "Cyclops sensor"],
+	"sensor": ["Standard helmet", "Recon antenna", "Twin aerials", "Armoured brow"],
+	"breastplate": ["Plain chest", "Cooling vents", "Reactor core"],
+	"missiles": ["No missile pods", "Shoulder missile pods", "Raised missile rack"],
+	"gun": ["No cannon", "Right-arm cannon", "Twin-barrel cannon"],
 	"hazard": ["No hazard stripes", "Forearm hazard stripes"],
 	"exhaust": ["No back exhaust", "Back exhaust"],
 	"ears": ["No ear fins", "Ear fins"],
@@ -51,15 +60,11 @@ const STYLE_OPTIONS := {
 	"bolts": ["Smooth plating", "Bolted plating"],
 }
 
-## Option keys that are usually on in a randomized build (plating), and the
-## chance of each being on when randomized.
-const PLATING_KEYS := ["shoulder_armor", "knee_plates", "flank_plates", "bolts"]
-const PLATING_ON_CHANCE := 0.7
-
 ## Slider bounds (shared by UI + randomize).
 const RANGES := {
 	"height": [0.88, 1.22],
 	"bulk": [0.75, 1.4],
+	"armor_scale": [0.80, 1.32],
 }
 
 ## Complete colour sets. Each is a coherent paint scheme for the same model.
@@ -104,7 +109,27 @@ const COLOURWAYS := {
 var values: Dictionary = DEFAULTS.duplicate(true)
 
 ## Curated starting points for the Presets page.
+const DESIGN_COUNT := 9
 const PRESETS := [
+	{"name": "Guardian", "colourway": "Industrial", "bulk": 1.08, "armor_scale": 1.14,
+		"sensor": 3, "breastplate": 2, "missiles": 0, "gun": 0},
+	{"name": "Striker", "colourway": "Hazard Red", "height": 1.08, "bulk": 0.97,
+		"armor_scale": 0.92, "sensor": 2, "breastplate": 1, "missiles": 0, "bolts": 0},
+	{"name": "Recon", "colourway": "Stealth", "height": 1.04, "bulk": 0.84,
+		"armor_scale": 0.84, "sensor": 1, "breastplate": 1, "missiles": 0, "gun": 0,
+		"shoulder_armor": 0, "knee_plates": 0, "exhaust": 0, "hazard": 0, "bolts": 0},
+	{"name": "Brute", "colourway": "Desert", "height": 1.06, "bulk": 1.24,
+		"armor_scale": 1.28, "sensor": 3, "breastplate": 1, "missiles": 2, "gun": 2},
+	{"name": "Kestrel", "colourway": "Arctic", "height": 1.15, "bulk": 0.89,
+		"chassis": 1, "cab": 2, "breastplate": 1, "missiles": 0, "sensor": 2, "exhaust": 0},
+	{"name": "Crab", "colourway": "Forest", "height": 0.97, "bulk": 1.12, "chassis": 2,
+		"cab": 1, "missiles": 2, "gun": 0, "breastplate": 2, "exhaust": 0, "armor_scale": 1.1},
+	{"name": "Widow", "colourway": "Stealth", "height": 0.93, "bulk": 1.04, "chassis": 3,
+		"cab": 2, "sensor": 1, "missiles": 0, "shoulder_armor": 0, "breastplate": 1, "bolts": 0},
+	{"name": "Siege", "colourway": "Desert", "bulk": 1.18, "chassis": 4, "cab": 1,
+		"gun": 2, "missiles": 2, "breastplate": 1, "armor_scale": 1.19},
+	{"name": "Mantis", "colourway": "Violet", "chassis": 1, "bulk": 0.93, "height": 1.1,
+		"sensor": 1, "missiles": 0, "breastplate": 2, "gun": 0, "shoulder_armor": 0, "exhaust": 0},
 	{"name": "Industrial (reference)", "colourway": "Industrial"},
 	{"name": "Hazard Red", "colourway": "Hazard Red"},
 	{"name": "Stealth", "colourway": "Stealth"},
@@ -112,7 +137,7 @@ const PRESETS := [
 	{"name": "Desert", "colourway": "Desert"},
 	{"name": "Forest", "colourway": "Forest"},
 	{"name": "Violet", "colourway": "Violet"},
-	{"name": "Stripped (no pods, no cannon)", "colourway": "Industrial",
+	{"name": "Stripped", "colourway": "Industrial",
 		"missiles": 0, "gun": 0, "hazard": 0, "exhaust": 0, "ears": 0},
 ]
 
@@ -126,37 +151,57 @@ func reset() -> void:
 func from_dict(data: Dictionary) -> void:
 	values = DEFAULTS.duplicate(true)
 	for key in data:
-		values[key] = data[key]
+		var value = data[key]
+		if key in COLOUR_ROLES and value is Array and value.size() == 4:
+			values[key] = Color(value[0], value[1], value[2], value[3])
+		elif key in COLOUR_ROLES and value is String:
+			# Earlier slots stored Godot's "(r, g, b, a)" colour strings.
+			if value.begins_with("("):
+				var rgba: PackedFloat64Array = value.trim_prefix("(").trim_suffix(")").split_floats(",")
+				if rgba.size() == 4:
+					values[key] = Color(rgba[0], rgba[1], rgba[2], rgba[3])
+			else:
+				values[key] = Color.from_string(value, DEFAULTS[key])
+		else:
+			values[key] = value
 
 
 func to_dict() -> Dictionary:
 	return values.duplicate(true)
 
 
-## Randomized build in the reference design language: a coherent colourway
-## with small per-colour variation, a random loadout and modest proportions.
+## Start with a complete design, then vary its equipment and finish.
 func randomize_look(seed_value: int = -1) -> void:
 	var rng := RandomNumberGenerator.new()
 	if seed_value < 0:
 		rng.randomize()
-	else:
-		rng.seed = seed_value
-	values.height = rng.randf_range(RANGES.height[0], RANGES.height[1])
-	values.bulk = rng.randf_range(RANGES.bulk[0], RANGES.bulk[1])
+		seed_value = rng.randi()
+	rng.seed = seed_value
+	var design := rng.randi_range(0, DESIGN_COUNT - 1)
+	apply_preset(design)
+	values.seed = seed_value
+	for key in RANGES:
+		var variation := 0.06 if key == "height" else 0.08
+		var amount: float = values[key] + rng.randf_range(-variation, variation)
+		values[key] = clampf(snappedf(amount, 0.01), RANGES[key][0], RANGES[key][1])
 	var names := COLOURWAYS.keys()
 	var base: Dictionary = COLOURWAYS[names[rng.randi_range(0, names.size() - 1)]]
+	var shift := rng.randf_range(-0.065, 0.065)
 	for role in COLOUR_ROLES:
-		values[role] = _jitter(base[role], rng)
-	for key in STYLE_OPTIONS:
-		if key in PLATING_KEYS:
-			values[key] = 1 if rng.randf() < PLATING_ON_CHANCE else 0
-		else:
+		values[role] = _jitter(base[role], rng, shift)
+	# Mix upper bodies and bases as well as varying the named designs.
+	if rng.randf() < 0.45:
+		values.chassis = rng.randi_range(0, STYLE_OPTIONS.chassis.size() - 1)
+	for key in ["cab", "sensor", "breastplate", "gun", "ears", "hazard", "bolts", "exhaust", "knee_plates", "flank_plates"]:
+		if rng.randf() < 0.35:
 			values[key] = rng.randi_range(0, STYLE_OPTIONS[key].size() - 1)
-	values.seed = rng.randi()
+	if PRESETS[design].name in ["Guardian", "Striker"]:
+		values.missiles = rng.randi_range(0, 2)
+	values.visor = int(rng.randf() < 0.12)
 
 
-func _jitter(color: Color, rng: RandomNumberGenerator) -> Color:
-	var hue := fposmod(color.h + rng.randf_range(-0.02, 0.02), 1.0)
+func _jitter(color: Color, rng: RandomNumberGenerator, shift: float) -> Color:
+	var hue := fposmod(color.h + shift, 1.0)
 	var sat := clampf(color.s + rng.randf_range(-0.05, 0.05), 0.0, 1.0)
 	var val := clampf(color.v + rng.randf_range(-0.06, 0.06), 0.0, 1.0)
 	return Color.from_hsv(hue, sat, val)
@@ -166,6 +211,7 @@ func _jitter(color: Color, rng: RandomNumberGenerator) -> Color:
 func apply_preset(index: int) -> void:
 	if index < 0 or index >= PRESETS.size():
 		return
+	reset()
 	var preset: Dictionary = PRESETS[index]
 	var colourway: Dictionary = COLOURWAYS[preset.colourway]
 	for role in colourway:
@@ -196,7 +242,11 @@ func save_slot(slot: String) -> bool:
 	var file := FileAccess.open(slot_path(slot), FileAccess.WRITE)
 	if file == null:
 		return false
-	file.store_string(JSON.stringify(values, "", true, true))
+	var data := to_dict()
+	for role in COLOUR_ROLES:
+		var color: Color = values[role]
+		data[role] = [color.r, color.g, color.b, color.a]
+	file.store_string(JSON.stringify(data, "", true, true))
 	file.close()
 	return true
 
