@@ -144,7 +144,14 @@ func _check_fight_clips(avatar: Character, player: AnimationPlayer) -> void:
 		_check(drift / scale < 0.002, "%s foot drift %f" % [clip, drift / scale])
 		if clip in Character.Motion.KICKS:
 			player.seek(anim.length * 0.53, true)
-			var height: float = avatar._legs.r.foot.global_position.y / scale
+			var foot: Node3D = avatar._legs.r.foot
+			var reach: Vector3 = (foot.global_position - avatar._legs.r.thigh.global_position) / scale
+			_check(reach.x > 0.28 and absf(reach.z) < 0.02, "Kick must extend sideways: " + clip)
+			_check(-foot.global_basis.y.normalized().dot(reach.normalized()) > 0.95, "Heel must lead: " + clip)
+			for arm in avatar._arms.values():
+				var guard_offset: Vector3 = (arm.hand.global_position - arm.root.global_position) / scale
+				_check(guard_offset.z > 0.07 and absf(guard_offset.x) < 0.16, "Hand outside kick guard: " + clip)
+			var height: float = foot.global_position.y / scale
 			_check(height > previous_height + 0.13, "Kick height missing or out of order in " + clip)
 			previous_height = height
 		else:

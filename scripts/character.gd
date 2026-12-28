@@ -38,6 +38,8 @@ var _details := Details.new()
 var _skirt: Node3D
 var _cape: Node3D
 var _mantle: Node3D
+var _last_style := ""
+var _last_armor := ""
 var _last_outfit := ""
 var _last_cape := ""
 var _last_gloves := ""
@@ -52,7 +54,6 @@ func _ready() -> void:
 	_hips = _details.group(_rig, "Hips")
 	_chest = _details.group(_hips, "Chest")
 	_body = _details.group(_chest, "Body")
-	_body.position.y = -Motion.HIP_Y
 	_torso = _details.group(_body, "Torso")
 	_skirt = _details.group(_details.group(_hips, "SkirtPivot"), "Skirt")
 	var pleats := MeshInstance3D.new()
@@ -113,25 +114,43 @@ func _rebuild() -> void:
 	_dirty = false
 	_details.update_look(params)
 	var h := params.height
-	var radius := 0.15 * params.head_size
-	var shoulder := 0.663 - (radius - 0.15) * 1.55
-	var width := lerpf(0.85, 1.18, params.build)
-	_rig.scale = Vector3.ONE * h
+	var natural := params.is_natural()
+	var style_changed := _last_style != params.body_style
+	var radius := params.head_radius()
+	var shoulder := (0.922 if natural else 0.8955) - radius * 1.55
+	var build := lerpf(0.85, 1.18, params.build)
+	var width := build * (0.735 if natural else 1.0)
+	var depth := 0.72 + 0.06 * build if natural else 0.85 + 0.15 * build
+	# Scale the solved leg motion uniformly about the ankle. The offset keeps
+	# the soles grounded with thinner shoes, including in script-free exports.
+	var stride := 1.38 if natural else 1.0
+	var shoe := Vector3(0.58, 0.68, 0.75) if natural else Vector3.ONE
+	var lift := Motion.ANKLE * (shoe.y - stride)
+	var hip := Motion.HIP_Y * stride + lift
+	var waist := hip - 0.0105
+	var trunk := (shoulder - waist) / 0.273
+	_rig.scale = Vector3.ONE * h * stride
+	_rig.position.y = h * lift
+	_chest.scale = Vector3.ONE / stride
+	_body.position.y = -hip
 	_neck_pivot.position = Vector3(0.0, 1.0 - radius * 1.78, 0.009)
 	_head.position = Vector3.UP * radius * 0.78
 	_head.scale = Vector3.ONE * radius
-	_torso.position.y = 0.39
-	_torso.scale = Vector3(width, (shoulder - 0.39) / 0.273, 0.85 + width * 0.15)
-	var changed := _last_outfit != params.outfit
+	if natural:
+		_head.scale *= Vector3(0.776, 1.0, 0.93)
+	_torso.position.y = waist
+	_torso.scale = Vector3(width, trunk, depth)
+	var changed := _last_armor != params.armor or _last_outfit != params.outfit or style_changed
 	if changed:
-		_details.make_top(_torso, params.outfit)
+		_details.make_top(_torso, params.outfit, natural, params.armor != "none")
+		_details.gear.chest(_torso, params.armor)
 	if params.outfit == "hoodie":
 		_torso.get_node("Hood").visible = params.cape == "none"
-	_skirt.scale.x = width
-	_cape.scale.x = width
-	_mantle.scale.x = width
-	_mantle.position.y = shoulder - Motion.HIP_Y - 0.003
-	_cape.get_parent().position = _mantle.position + Vector3.FORWARD * _details.capes.ANCHOR
+	_skirt.scale = Vector3(width / stride, 1.0, (0.89 if natural else 1.0) / stride)
+	_cape.scale = Vector3(width, 1.26 if natural else 1.0, 0.92 if natural else 1.0)
+	_mantle.scale = Vector3(width, 0.95 if natural else 1.0, depth if natural else 1.0)
+	_mantle.position.y = shoulder - hip - 0.003
+	_cape.get_parent().position = _mantle.position + Vector3.FORWARD * _details.capes.ANCHOR * _mantle.scale.z
 	if changed or _last_bottom != params.bottom_length:
 		_details.clothes.skirt(_skirt, params.outfit, params.bottom_length)
 		var hem: MeshInstance3D = _skirt.get_node("Pleats")
@@ -146,34 +165,55 @@ func _rebuild() -> void:
 	for side in ["l", "r"]:
 		var s := -1.0 if side == "l" else 1.0
 		var arm: Dictionary = _arms[side]
-		arm.root.position = Vector3(s * 0.127 * width, shoulder - 0.019 - Motion.HIP_Y, 0.0)
+		arm.root.position = Vector3(s * 0.127 * width, shoulder - 0.019 - hip, 0.0)
 		# Keep the animated shoulder pivot uniformly scaled during the wave.
-		arm.rest.scale = Vector3(width, (shoulder - 0.39) / 0.273, 0.9 + 0.1 * width)
+		var reach := 1.30 if natural else 1.0
+		arm.rest.scale = Vector3.ONE * reach if natural else Vector3(width, trunk, 0.9 + 0.1 * width)
+		arm.hand.scale = Vector3(0.77, 1.07, 0.82) / reach if natural else Vector3.ONE
 		arm.rest.rotation.z = s * 0.18
 		arm.rest.rotation.x = 0.13
 		arm.fore.position.y = -0.131
 		arm.hand.position.y = -0.124
 		var leg: Dictionary = _legs[side]
-		leg.root.position.x = s * 0.061 * width
+		leg.root.position.x = s * 0.061 * width / stride
 		leg.shin.position.y = -Motion.THIGH
 		leg.foot.position.y = -Motion.SHIN
-		if changed or params.sleeve_length != _last_sleeve or params.gloves != _last_gloves:
+		leg.foot.scale = shoe / stride
+		if changed or params.sleeve_length != _last_sleeve or params.gloves != _last_gloves \
+				or (natural and params.build != _last_build):
 			_details.make_arm(arm, s, params)
+			if natural:
+				_fit_limb(arm.upper, arm.fore, Vector3(0.73 * build, reach, 0.74) / reach)
 		var puff: Node3D = arm.upper.get_node_or_null("Shoulder")
 		if puff:
 			puff.visible = params.cape == "none"
-		if params.gloves != _last_gloves:
-			_details.make_hand(arm, s, params.gloves)
+		if style_changed or params.gloves != _last_gloves:
+			_details.make_hand(arm, s, params)
 		if changed or params.build != _last_build or params.bottom_length != _last_bottom \
 				or params.footwear != _last_footwear:
-			_details.make_leg(leg, width, s, params)
+			_details.make_leg(leg, build, s, params)
+			if natural:
+				_fit_limb(leg.thigh, leg.shin, Vector3(0.72, stride, 0.70) / stride)
+				leg.boot.scale *= Vector3(0.69, 0.95, 0.73) / stride
+	_last_style = params.body_style
 	_last_gloves = params.gloves
 	_last_footwear = params.footwear
+	_last_armor = params.armor
 	_last_outfit = params.outfit
 	_last_cape = params.cape
 	_last_build = params.build
 	_last_sleeve = params.sleeve_length
 	_last_bottom = params.bottom_length
+
+
+## Only resize the clothing and skin. Scaling joint axes independently
+## would shear the forearm and shin whenever the elbow or knee bends.
+func _fit_limb(upper: Node3D, lower: Node3D, fit: Vector3) -> void:
+	for segment in [upper, lower]:
+		for part in segment.get_children():
+			if part is MeshInstance3D:
+				part.scale *= fit
+				part.position *= fit
 
 
 # --- Animation ----------------------------------------------------------

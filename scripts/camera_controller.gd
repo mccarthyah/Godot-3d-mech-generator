@@ -67,10 +67,12 @@ func frame_avatar(p: CharacterParams) -> void:
 	var pan := _look_target - _target()
 	_height = p.height
 	_hand_target = Vector3(0.181 * lerpf(0.85, 1.18, p.build), 0.363, 0.0) * p.height
-	var extra := CharacterParams.Wardrobe.clearance(p.hat) * 0.15 * p.head_size
+	if p.is_natural():
+		_hand_target = Vector3(0.147 * lerpf(0.85, 1.18, p.build), 0.419, 0.0) * p.height
+	var extra := CharacterParams.Wardrobe.clearance(p.hat) * p.head_radius()
 	look_target_y = (0.498 + extra * 0.5) * p.height
-	_head_y = (1.0 - 0.178 * p.head_size + extra * 0.5) * p.height
-	_portrait_distance = (1.06 * p.head_size + extra * 2.0) * p.height
+	_head_y = (1.0 - (1.05 * p.head_radius() if p.is_natural() else 0.178 * p.head_size) + extra * 0.5) * p.height
+	_portrait_distance = ((7.5 * p.head_radius() if p.is_natural() else 1.06 * p.head_size) + extra * 2.0) * p.height
 	default_distance = (2.21 + extra * 1.95) * p.height
 	_look_target = _target() + pan
 	position = _look_target

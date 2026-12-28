@@ -4,7 +4,7 @@ extends RefCounted
 const HATS := {
 	"none": "No hat", "cap": "Baseball cap",
 	"knight": "Knight helm", "horned": "Horned helm", "valkyrie": "Winged helm",
-	"samurai": "Samurai helm", "orbit": "Space helmet",
+	"samurai": "Samurai helm", "orbit": "Space helmet", "sentinel": "Sentinel helm",
 	"royal": "Royal crown", "sun": "Sun crown", "ice": "Frost crown",
 	"laurel": "Laurel wreath", "tiara": "Jewel tiara",
 	"wizard": "Star wizard", "witch": "Crooked witch", "dragon": "Dragon hood",
@@ -12,8 +12,9 @@ const HATS := {
 	"pirate": "Pirate tricorn", "ranger": "Feathered ranger",
 	"topper": "Top hat", "beanie": "Pom-pom hat", "western": "Cowboy hat"
 }
+const ARMOR := {"none": "No armor", "recon": "Recon vest", "siege": "Siege armor"}
 const OUTFITS := {
-	"hoodie": "Classic hoodie",
+	"hoodie": "Classic hoodie", "patrol": "Patrol uniform", "vector": "Vector suit",
 	"astral": "Astral robe", "monk": "Monk robe", "oracle": "Oracle robe",
 	"scholar": "Scholar robe", "ember": "Ember robe",
 	"ball": "Ball gown", "garden": "Garden dress", "sailor": "Sailor dress",
@@ -29,7 +30,7 @@ const CAPES := {
 }
 const FOOTWEAR := {
 	"sneakers": "Sneakers", "high_tops": "High-tops", "runners": "Track shoes",
-	"hiking": "Hiking boots", "pirate": "Pirate boots", "snow": "Snow boots",
+	"mag": "Mag boots", "hiking": "Hiking boots", "pirate": "Pirate boots", "snow": "Snow boots",
 	"armour": "Sabatons", "elf": "Elf shoes", "sandals": "Sandals",
 	"loafers": "Loafers", "royal": "Royal slippers"
 }
@@ -37,7 +38,7 @@ const GLOVES := {
 	"none": "Bare hands", "leather": "Leather gloves", "fingerless": "Fingerless",
 	"mittens": "Mittens", "boxing": "Boxing gloves", "armour": "Gauntlets",
 	"mage": "Mage gloves", "lace": "Lace gloves", "wraps": "Hand wraps",
-	"paws": "Bear paws", "space": "Space gloves"
+	"paws": "Bear paws", "space": "Space gloves", "pulse": "Pulse gloves"
 }
 const FACIAL_HAIR := {
 	"none": "Clean shaven", "chevron": "Chevron", "handlebar": "Handlebar",

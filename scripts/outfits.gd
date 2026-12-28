@@ -50,13 +50,29 @@ func _pockets(y: float, mat: Material) -> void:
 		oval("Snap", silver, center + Vector3(0, 0.013, 0.015), Vector3.ONE * 0.005)
 
 
-func top(parent: Node3D, id: String) -> void:
+func top(parent: Node3D, id: String, gear_active := false) -> void:
 	# The fitted shirt and neck are already in place.
 	root = parent
 	if Catalog.has_skirt(id):
 		_belt(0.024, 0.051, contrast, 0.145)
 		_belt(0.071, 0.007, gold, 0.147)
 	match id:
+		"patrol", "vector":
+			_collar(contrast)
+			_belt(0.005, 0.039, dark, 0.145)
+			box("Buckle", silver, Vector3(0, 0.026, 0.12), Vector3(0.054, 0.032, 0.012))
+			if gear_active:
+				return
+			if id == "patrol":
+				bar("Zip", dark, Vector3(0, 0.044, 0.109), Vector3(0, 0.27, 0.098), 0.006)
+				_pockets(0.17, contrast)
+				for i in 3:
+					box("Rank", gold, Vector3(0.046 + i * 0.014, 0.219, 0.098), Vector3(0.009, 0.018, 0.009))
+			else:
+				for s: float in [-1, 1]:
+					bar("Yoke", contrast, Vector3(s * 0.105, 0.258, 0.068), Vector3(0, 0.158, 0.109), 0.022)
+					bar("Circuit", gem, Vector3(s * 0.101, 0.259, 0.09), Vector3(0, 0.158, 0.13), 0.005)
+					bar("Seam", gem, Vector3(s * 0.075, 0.05, 0.097), Vector3(s * 0.023, 0.153, 0.112), 0.004)
 		"astral":
 			_collar(shadow)
 			_lapels(gold, 0.12)
@@ -199,6 +215,9 @@ func sleeve(arm: Dictionary, id: String, sleeve_length: float) -> void:
 		if id == "captain": puff.scale.y = 0.038
 	if end < 0.04:
 		return
+	if id in ["patrol", "vector"]:
+		part("UnitBand", M.torus(0.05, 0.059), gem if id == "vector" else contrast,
+			Vector3(0, -end * 0.64, 0), Vector3(1, 1.6, 1.06))
 	if id in ["varsity", "sailor", "aviator", "denim", "captain", "paladin"] or Catalog.has_skirt(id):
 		var mat := gold if id in ["captain", "paladin", "oracle", "astral", "ember"] else cream
 		var r := 0.055 if id != "winter" else 0.062
@@ -349,7 +368,7 @@ func _flare(y_top: float, y_bottom: float, top: float, bottom: float, mat: Mater
 
 
 func _gather(angle: float) -> float:
-	# Gather more fabric on the kicking side. The rear stays in place.
+	# Clear the lateral heel path while leaving the back panel anchored.
 	if angle > SEAM - PI:
 		return -0.42 * smoothstep(-1.68, SEAM, angle)
-	return 0.94 * (1.0 - smoothstep(SEAM, 2.55, angle + TAU))
+	return 1.97 * (1.0 - smoothstep(SEAM, SEAM + PI, angle + TAU))

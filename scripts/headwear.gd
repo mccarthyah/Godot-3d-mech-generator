@@ -6,7 +6,9 @@ const CROWNS := ["royal", "sun", "ice", "laurel", "tiara"]
 
 func build(parent: Node3D, id: String) -> void:
 	reset(parent, id)
-	if id in HELMS:
+	if id == "sentinel":
+		_sentinel()
+	elif id in HELMS:
 		_helmet(id)
 	elif id in CROWNS:
 		_crown(id)
@@ -14,6 +16,25 @@ func build(parent: Node3D, id: String) -> void:
 		_fantasy(id)
 	elif id != "none":
 		_everyday(id)
+
+
+func _sentinel() -> void:
+	part("Shell", M.profile([Vector4(0.55, -0.96, 0.67, 0.17),
+		Vector4(0.94, -0.72, 1.01, 0.075), Vector4(1.12, -0.33, 1.13, 0),
+		Vector4(1.13, 0.42, 1.16, 0), Vector4(0.95, 0.83, 1.02, -0.04),
+		Vector4(0.63, 1.07, 0.72, -0.04), Vector4(0.01, 1.14, 0.01, 0)], 20, 0.77), fabric)
+	part("Visor", M.profile([Vector4(1.08, -0.42, 1.15, 0.04),
+		Vector4(1.15, -0.28, 1.23, 0.04), Vector4(1.16, 0.23, 1.24, 0.04),
+		Vector4(1.1, 0.32, 1.16, 0.04)], 24, 0.71), dark)
+	for s: float in [-1, 1]:
+		sweep("Optic", gem, [Vector3(s * 0.06, -0.14, 1.299), Vector3(s * 0.39, -0.11, 1.305),
+			Vector3(s * 0.7, 0.015, 1.22), Vector3(s * 0.91, 0.067, 1.047)],
+			Vector4(0.039, 0.091, 0.084, 0.018), 0.7)
+		box("Comms", shadow, Vector3(s * 1.125, -0.14, 0), Vector3(0.27, 0.72, 0.57))
+		box("Beacon", gem, Vector3(s * 1.264, -0.09, 0), Vector3(0.022, 0.31, 0.075))
+		box("Jaw", shadow, Vector3(s * 0.58, -0.58, 0.89), Vector3(0.34, 0.47, 0.22)).rotation.y = s * 0.54
+	for i in 3:
+		box("Intake", dark, Vector3(0, -0.5 - i * 0.099, 1.135 - i * 0.026), Vector3(0.51 - i * 0.08, 0.045, 0.06))
 
 
 func _band(y: float, r: float, h: float, mat: Material) -> void:

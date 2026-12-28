@@ -43,6 +43,8 @@ func _render() -> void:
 	root.add_child(main)
 	var ui: CreatorUI = main.get_node("Overlay/UI")
 	var params := CharacterParams.new()
+	if OS.get_cmdline_user_args().has("--natural"):
+		params.body_style = "natural"
 	params.outfit = "astral"
 	params.hat = "wizard"
 	params.cape = "night"

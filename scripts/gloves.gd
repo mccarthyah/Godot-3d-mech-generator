@@ -8,7 +8,7 @@ func sleeve_limit(id: String) -> float:
 	return 0.91
 
 
-func build(hand: Node3D, id: String, s: float, skin: Material) -> void:
+func build(hand: Node3D, id: String, s: float, skin: Material, natural := false) -> void:
 	reset(hand, id)
 	var bare := id == "none"
 	var open := id in ["fingerless", "wraps"]
@@ -17,10 +17,13 @@ func build(hand: Node3D, id: String, s: float, skin: Material) -> void:
 	var size := 1.0 if bare else 1.12
 	if mitten:
 		size = 1.34 if id == "mittens" else 1.62
-	oval("Palm", mat, Vector3(0, -0.023, 0.003), Vector3(0.031, 0.04, 0.035) * size)
-	oval("Thumb", skin if open else mat, Vector3(-s * 0.019, -0.017, 0.033) * size,
+	if natural and not mitten:
+		_hand(mat, skin if open else mat, s, size, open)
+	else:
+		oval("Palm", mat, Vector3(0, -0.023, 0.003), Vector3(0.031, 0.04, 0.035) * size)
+		oval("Thumb", skin if open else mat, Vector3(-s * 0.019, -0.017, 0.033) * size,
 		Vector3(0.017, 0.028, 0.018) * size).rotation.x = -0.49
-	if not mitten:
+	if not mitten and not natural:
 		for i in 3:
 			var p := Vector3(0, -0.048, 0.020 * (i - 1))
 			var r := Vector3(0.021, 0.023 if i == 1 else 0.021, 0.012)
@@ -32,6 +35,9 @@ func build(hand: Node3D, id: String, s: float, skin: Material) -> void:
 	_cuff(-0.009, 0.016, 0.041, shadow)
 	var angle := s * PI / 2
 	match id:
+		"pulse":
+			box("HandPlate", shadow, Vector3(s * 0.027, -0.023, 0), Vector3(0.022, 0.04, 0.056))
+			box("Indicator", gem, Vector3(s * 0.039, -0.023, 0), Vector3(0.004, 0.008, 0.035))
 		"leather":
 			_cuff(0.003, 0.012, 0.043, leather)
 			for i in range(-1, 2):
@@ -86,6 +92,24 @@ func build(hand: Node3D, id: String, s: float, skin: Material) -> void:
 			box("Screen", dark, Vector3(s * 0.05, 0.01, 0), Vector3(0.014, 0.028, 0.052))
 			for i in range(-1, 2):
 				oval("Light", red if i == 1 else gem, Vector3(s * 0.057, 0.01, i * 0.015), Vector3.ONE * 0.005)
+
+
+## A tapered palm, four staggered fingertips and an opposed thumb.
+func _hand(mat: Material, tips: Material, s: float, size: float, open: bool) -> void:
+	part("Palm", M.profile([Vector4(0.016, -0.046, 0.027, 0),
+		Vector4(0.022, -0.035, 0.034, 0), Vector4(0.023, -0.015, 0.032, 0.002),
+		Vector4(0.019, 0.008, 0.024, 0)]), mat, Vector3.ZERO, Vector3.ONE * size)
+	for i in 4:
+		var z := (i - 1.5) * 0.015 * size
+		var end: float = [-0.071, -0.081, -0.086, -0.079][i] * size
+		sweep("Finger", tips, [Vector3(0, -0.036 * size, z), Vector3(0, -0.05 * size, z),
+			Vector3(-s * 0.009, end, z), Vector3(-s * 0.026, end + 0.006, z * 0.92)],
+			Vector4(0.011, 0.009, 0.008, 0.004) * size)
+		if open:
+			oval("FingerBand", shadow, Vector3(0, -0.044 * size, z), Vector3(0.014, 0.008, 0.01) * size)
+	sweep("Thumb", tips, [Vector3(-s * 0.012, -0.008, 0.016) * size,
+		Vector3(-s * 0.019, -0.015, 0.04) * size, Vector3(-s * 0.026, -0.035, 0.04) * size,
+		Vector3(-s * 0.032, -0.043, 0.031) * size], Vector4(0.014, 0.014, 0.01, 0.005) * size)
 
 
 func _cuff(y: float, end: float, r: float, mat: Material) -> MeshInstance3D:

@@ -34,15 +34,19 @@ var _gloves := preload("res://scripts/gloves.gd").new()
 var _shoes := preload("res://scripts/footwear.gd").new()
 var _hats := preload("res://scripts/headwear.gd").new()
 var _hat := ""
+var gear := preload("res://scripts/soldier_gear.gd").new()
 var clothes := preload("res://scripts/outfits.gd").new()
 var capes := preload("res://scripts/capes.gd").new()
 var _style := ""
 var _capped := false
 var _crowned := false
+var _natural := false
 
 
 func update_look(p: CharacterParams) -> void:
 	_skin.albedo_color = p.skin
+	_skin.roughness = 0.79 if p.is_natural() else 0.55
+	_skin.metallic_specular = 0.25 if p.is_natural() else 0.5
 	_warm.albedo_color = p.skin.lerp(Color("cf5649"), 0.29)
 	_freckles.albedo_color = p.skin.darkened(0.32)
 	_hair.albedo_color = p.hair_color
@@ -62,6 +66,9 @@ func update_look(p: CharacterParams) -> void:
 	_beard.tint(p.beard_color)
 	if jaw_changed or _beard_mount.get_meta("style", "") != p.facial_hair:
 		_beard.build(_beard_mount, p.facial_hair, _face.jaw_point)
+	_hair_root.visible = p.hat != "sentinel"
+	_beard_mount.visible = p.hat != "sentinel"
+	gear.tint(p.armor_color)
 	clothes.tint(p.top_color)
 	clothes.contrast.albedo_color = p.bottom_color
 	capes.tint(p.cape_color)
@@ -71,7 +78,8 @@ func update_look(p: CharacterParams) -> void:
 		_hats.build(_hat_mount, _hat)
 	var crowned := _hat in ["sun", "ice", "tiara", "laurel"]
 	var capped := _hat != "none" and not crowned
-	if _style != p.hair_style or _capped != capped or _crowned != crowned:
+	if _style != p.hair_style or _capped != capped or _crowned != crowned or _natural != p.is_natural():
+		_natural = p.is_natural()
 		_crowned = crowned
 		_style = p.hair_style
 		_capped = capped
@@ -222,22 +230,30 @@ func _make_hair() -> void:
 		Vector3(-0.34, 0.62, 0.954), Vector3(-1.021, 0.57, 0.391)], Vector4(0.15, 0.456, 0.32, 0.008), 0.92)
 	_curve(root, "Part", _hair, [Vector3(0.36, 0.862, 0.54), Vector3(0.738, 1.074, 0.53),
 		Vector3(0.93, 0.404, 0.523), Vector3(0.851, 0.195, 0.452)], Vector4(0.115, 0.385, 0.18, 0.008))
+	if _natural:
+		return
 	_curve(root, "Crest", _hair, [Vector3(0.41, 0.91, 0.125), Vector3(0.03, 1.323, 0.241),
 		Vector3(-0.43, 1.184, 0.378), Vector3(-0.753, 1.174, 0.29)], Vector4(0.156, 0.257, 0.106, 0.003))
 
 
-func make_top(root: Node3D, outfit: String) -> void:
+func make_top(root: Node3D, outfit: String, natural := false, gear_active := false) -> void:
 	_clear(root)
-	_part(root, "Neck", M.capsule(0.05, 0.16), _skin, Vector3(0, 0.308, 0))
+	if natural:
+		_part(root, "Neck", M.profile([Vector4(0.072, 0.254, 0.062, 0),
+			Vector4(0.045, 0.29, 0.049, -0.003), Vector4(0.033, 0.314, 0.036, -0.002),
+			Vector4(0.035, 0.342, 0.039, 0), Vector4(0.042, 0.363, 0.047, 0.004)]), _skin)
+	else:
+		_part(root, "Neck", M.capsule(0.05, 0.16), _skin, Vector3(0, 0.308, 0))
+	var waist := 0.113 if natural else 0.129
 	_part(root, "Hoodie" if outfit == "hoodie" else "Bodice", M.profile([
 		Vector4(0.116, 0, 0.081, 0), Vector4(0.129, 0.016, 0.089, 0.001),
-		Vector4(0.138, 0.035, 0.099, 0.002), Vector4(0.134, 0.085, 0.097, 0.006),
-		Vector4(0.129, 0.121, 0.093, 0.005), Vector4(0.132, 0.169, 0.094, 0.003),
+		Vector4(0.138, 0.035, 0.099, 0.002), Vector4(waist + 0.005, 0.085, 0.097, 0.006),
+		Vector4(waist, 0.121, 0.093, 0.005), Vector4(0.125 if natural else 0.132, 0.169, 0.094, 0.003),
 		Vector4(0.143, 0.221, 0.101, 0), Vector4(0.145, 0.251, 0.094, -0.003),
 		Vector4(0.133, 0.27, 0.084, -0.005), Vector4(0.068, 0.292, 0.068, 0)
 	], 40, 0.84), _top)
 	if outfit != "hoodie":
-		clothes.top(root, outfit)
+		clothes.top(root, outfit, gear_active)
 		return
 	_part(root, "Waistband", M.profile([Vector4(0.123, -0.004, 0.088, 0),
 		Vector4(0.13, 0.001, 0.093, 0), Vector4(0.131, 0.019, 0.094, 0.001),
@@ -245,6 +261,10 @@ func make_top(root: Node3D, outfit: String) -> void:
 	_oval(root, "Hood", _rib, Vector3(0, 0.252, -0.081), Vector3(0.129, 0.068, 0.067)).rotation.x = -0.42
 	_part(root, "Collar", M.torus(0.063, 0.125), _top, Vector3(0, 0.284, -0.005),
 		Vector3(1, 0.85, 0.89)).rotation.x = 0.26
+	if natural:
+		root.get_node("Collar").scale *= Vector3(0.96, 0.82, 1.0)
+		root.get_node("Collar").position.y += 0.005
+		root.get_node("Hood").scale.y *= 0.77
 	_part(root, "Pocket", M.profile([Vector4(0.088, 0.032, 0.017, 0.087),
 		Vector4(0.092, 0.064, 0.02, 0.088), Vector4(0.06, 0.106, 0.017, 0.086),
 		Vector4(0.056, 0.116, 0.017, 0.086)], 36, 0.7), _panel)
@@ -270,18 +290,19 @@ func make_arm(arm: Dictionary, s: float, p: CharacterParams) -> void:
 		length = minf(length, _gloves.sleeve_limit(p.gloves))
 	_clear(arm.upper)
 	_clear(arm.fore)
-	_part(arm.upper, "Upper", M.capsule(0.036, 0.201), _skin, Vector3(0, -0.065, 0))
+	_part(arm.upper, "Upper", M.capsule(0.036, 0.176 if p.is_natural() else 0.201), _skin, Vector3(0, -0.065, 0))
 	_part(arm.fore, "ForearmSkin", M.profile([Vector4(0.024, -0.128, 0.025, 0),
 		Vector4(0.026, -0.092, 0.027, 0), Vector4(0.035, -0.045, 0.035, 0),
 		Vector4(0.036, 0, 0.036, 0), Vector4(0.03, 0.018, 0.03, 0)]), _skin)
 	var drop := length * 0.242
 	if length > 0.025:
 		var end := minf(drop, 0.141)
+		var cap := 0.68 if p.is_natural() else 1.0
 		_part(arm.upper, "Sleeve", M.profile([
 			Vector4(0.046, -end, 0.048, 0), Vector4(0.050, -end * 0.76, 0.053, 0),
 			Vector4(0.053, -end * 0.38, 0.057, 0), Vector4(0.054, 0, 0.058, 0),
-			Vector4(0.047, 0.023, 0.053, 0), Vector4(0.032, 0.037, 0.042, 0),
-			Vector4(0.014, 0.043, 0.025, 0)]), _top)
+			Vector4(0.047, 0.023 * cap, 0.053, 0), Vector4(0.032, 0.037 * cap, 0.042, 0),
+			Vector4(0.014, 0.043 * cap, 0.025, 0)]), _top)
 		if end > 0.095 and outfit == "hoodie":
 			_part(arm.upper, "Stripe", M.profile([Vector4(0.0535, -0.079, 0.0575, 0),
 				Vector4(0.054, -0.065, 0.058, 0)]), _cream)
@@ -303,10 +324,11 @@ func make_arm(arm: Dictionary, s: float, p: CharacterParams) -> void:
 			_rib, Vector3(0, cuff_y, 0))
 	if outfit != "hoodie":
 		clothes.sleeve(arm, outfit, length)
+	gear.arm(arm, s, p.armor)
 
 
-func make_hand(arm: Dictionary, side: float, style: String) -> void:
-	_gloves.build(arm.hand, style, side, _skin)
+func make_hand(arm: Dictionary, side: float, p: CharacterParams) -> void:
+	_gloves.build(arm.hand, p.gloves, side, _skin, p.is_natural())
 
 
 func make_leg(leg: Dictionary, width: float, side: float, p: CharacterParams) -> void:
@@ -319,15 +341,16 @@ func make_leg(leg: Dictionary, width: float, side: float, p: CharacterParams) ->
 	_clear(leg.thigh)
 	_clear(leg.shin)
 	var stretch := Vector3(width, 1, 1)
+	gear.leg(leg, side, width, p)
 	# Skirt length is independent of the fitted leggings underneath.
 	if under_skirt:
 		stretch *= Vector3(0.87, 1, 0.83)
 	var hem := 0.305 if under_skirt else lerpf(0.113, 0.305, length)
-	var knee := minf(0.178, hem)
+	var knee := minf(0.167 if p.is_natural() else 0.178, hem)
 	# Taper the concealed waistband so it stays inside the skirt during bends.
 	var fit := 0.65 if under_skirt else 1.0
 	_part(leg.thigh, "Trousers", M.profile([
-		Vector4(0.052, -knee, 0.059, 0), Vector4(0.058, -knee * 0.7, 0.067, 0),
+		Vector4(0.048 if p.is_natural() else 0.052, -knee, 0.059, 0), Vector4(0.058, -knee * 0.7, 0.067, 0),
 		Vector4(0.066 * fit, -0.036, 0.077 * fit, -0.002), Vector4(0.067 * fit, 0.022, 0.082 * fit, -0.002),
 		Vector4(0.047 * fit, 0.05 * fit, 0.065 * fit, 0)], 32, 0.9), _pants, Vector3.ZERO, stretch)
 	if hem < 0.206:
@@ -338,13 +361,13 @@ func make_leg(leg: Dictionary, width: float, side: float, p: CharacterParams) ->
 			Vector4(0.043, 0, 0.044, 0)]), _skin, Vector3.ZERO, stretch)
 	if hem > 0.178:
 		# The two trouser sections separate at the front during a deep bend.
-		_oval(leg.shin, "Knee", _pants, Vector3.ZERO, Vector3(0.052, 0.056, 0.059) * stretch)
+		_oval(leg.shin, "Knee", _pants, Vector3.ZERO, Vector3(0.052, 0.045 if p.is_natural() else 0.056, 0.059) * stretch)
 		var lower := 0.167-hem
-		_part(leg.shin, "LowerLeg", M.profile([Vector4(0.048, lower, 0.05, 0),
+		_part(leg.shin, "LowerLeg", M.profile([Vector4(0.041 if p.is_natural() else 0.048, lower, 0.05, 0),
 			Vector4(0.051, lower * 0.68, 0.055, -0.003), Vector4(0.051, 0, 0.058, 0),
 			Vector4(0.051, 0.021, 0.054, 0)]), _pants, Vector3.ZERO, stretch)
 	if not under_skirt and (p.footwear not in _shoes.BOOTS or hem < 0.204):
 		var end := -hem if hem <= 0.178 else 0.167-hem
 		_part(leg.thigh if hem <= 0.178 else leg.shin, "TurnUp", M.profile([
 			Vector4(0.054, -0.012, 0.059, 0), Vector4(0.056, -0.009, 0.062, 0),
-			Vector4(0.057, 0.012, 0.063, 0), Vector4(0.054, 0.014, 0.059, 0)]), _cuff, Vector3(0, end, 0), stretch)
+			Vector4(0.057, 0.012, 0.063, 0), Vector4(0.054, 0.014, 0.059, 0)]), _cuff, Vector3(0, end, 0), stretch * (Vector3(0.86, 0.73, 0.88) if p.is_natural() else Vector3.ONE))

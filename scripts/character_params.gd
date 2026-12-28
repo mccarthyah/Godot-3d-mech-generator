@@ -24,10 +24,11 @@ const FACE_RANGES := {
 }
 const Wardrobe = preload("res://scripts/wardrobe_catalog.gd")
 const NUMBERS := ["height", "build", "head_size", "sleeve_length", "bottom_length"]
-const STYLES := ["hair_style", "accessory", "hat", "outfit", "cape", "footwear", "gloves", "facial_hair"]
+const STYLES := ["body_style", "armor", "hair_style", "accessory", "hat", "outfit", "cape", "footwear", "gloves", "facial_hair"]
 const COLOURS := ["skin", "hair_color", "eye_color", "top_color", "bottom_color",
-	"hat_color", "cape_color", "shoe_color", "glove_color"]
+	"armor_color", "hat_color", "cape_color", "shoe_color", "glove_color"]
 
+var body_style := "stylized"
 var height: float = 1.78          # metres, floor to crown of head
 var build: float = 0.5            # 0 = slim, 1 = broad / heavy
 var head_size: float = 1.0        # multiplier on the head radius
@@ -55,6 +56,8 @@ var sleeve_length: float = 1.0    # 0 = sleeveless, 1 = full length
 var bottom_length: float = 1.0     # 0 = shorts, 1 = full trousers
 var accessory := "none"
 var hat := "none"
+var armor := "none"
+var armor_color := Color("60788b")
 var outfit := "hoodie"
 var cape := "none"
 var footwear := "sneakers"
@@ -67,9 +70,18 @@ var hat_color := Color("6640a7")
 var cape_color := Color("a82652")
 
 
+func is_natural() -> bool:
+	return body_style == "natural"
+
+
+func head_radius() -> float:
+	return (0.075 if is_natural() else 0.15) * head_size
+
+
 ## Returns an independent copy so callers can mutate freely.
 func duplicate() -> CharacterParams:
 	var copy := CharacterParams.new()
+	copy.body_style = body_style
 	copy.height = height
 	copy.build = build
 	copy.head_size = head_size
@@ -83,6 +95,8 @@ func duplicate() -> CharacterParams:
 	copy.bottom_length = bottom_length
 	copy.accessory = accessory
 	copy.hat = hat
+	copy.armor = armor
+	copy.armor_color = armor_color
 	copy.outfit = outfit
 	copy.cape = cape
 	copy.footwear = footwear
@@ -112,6 +126,8 @@ func normalize() -> CharacterParams:
 	for prop in FACE_RANGES:
 		var limits: Vector2 = FACE_RANGES[prop]
 		set(prop, clampf(get(prop), limits.x, limits.y))
+	if body_style not in ["stylized", "natural"]:
+		body_style = "stylized"
 	height = clampf(height, 1.45, 2.05)
 	build = clampf(build, 0.0, 1.0)
 	head_size = clampf(head_size, 0.82, 1.18)
@@ -125,6 +141,8 @@ func normalize() -> CharacterParams:
 		hat_color = top_color
 	if not hat in Wardrobe.HATS:
 		hat = "none"
+	if armor not in Wardrobe.ARMOR:
+		armor = "none"
 	if not outfit in Wardrobe.OUTFITS:
 		outfit = "hoodie"
 	if not cape in Wardrobe.CAPES:
@@ -142,7 +160,8 @@ func normalize() -> CharacterParams:
 
 func to_dict() -> Dictionary:
 	var data := {
-		"version": 4,
+		"version": 5,
+		"body_style": body_style,
 		"footwear": footwear,
 		"gloves": gloves,
 		"facial_hair": facial_hair,
@@ -151,6 +170,8 @@ func to_dict() -> Dictionary:
 		"beard_color": beard_color.to_html(),
 		"hat": hat,
 		"cape": cape,
+		"armor": armor,
+		"armor_color": armor_color.to_html(),
 		"outfit": outfit,
 		"hat_color": hat_color.to_html(),
 		"cape_color": cape_color.to_html(),

@@ -144,8 +144,8 @@ func _setup(character: Character, pixels: int, pitch: int, anchor: Vector2i) -> 
 	_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(_view)
 	var params := character.get_params()
-	var extra := CharacterParams.Wardrobe.clearance(params.hat) * 0.15 * params.head_size
-	var span := 1.5 + extra
+	var extra := CharacterParams.Wardrobe.clearance(params.hat) * params.head_radius()
+	var span := (1.62 if params.is_natural() else 1.5) + extra
 	var camera := Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.size = span * GRID.y

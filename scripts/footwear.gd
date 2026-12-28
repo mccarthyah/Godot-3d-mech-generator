@@ -1,12 +1,12 @@
 extends "res://scripts/wardrobe_parts.gd"
 ## Boot shafts pivot with the shin. Soles stay level with the animated feet.
-const BOOTS := ["hiking", "pirate", "snow", "armour"]
+const BOOTS := ["hiking", "pirate", "snow", "armour", "mag"]
 
 
 func build(leg: Dictionary, id: String, side: float, width: float, skin: Material, accent: Material) -> void:
 	reset(leg.boot, id)
 	root.position.y = leg.foot.position.y
-	root.scale.x = width
+	root.scale = Vector3(width, 1, 1)
 	if id in BOOTS:
 		_boot(id, side)
 	reset(leg.foot, id)
@@ -41,6 +41,9 @@ func build(leg: Dictionary, id: String, side: float, width: float, skin: Materia
 			oval("Toe", cream, Vector3(0, -0.037, 0.098), Vector3(0.060, 0.026, 0.045))
 		_laces(cream, -0.007 if low else 0.0)
 	match id:
+		"mag":
+			box("ToeGuard", shadow, Vector3(0, -0.031, 0.105), Vector3(0.11, 0.036, 0.071))
+			box("MagStrip", gem, Vector3(0, -0.032, 0.142), Vector3(0.065, 0.008, 0.004))
 		"high_tops":
 			_band(0.014, 0.057, 0.057, fabric)
 			_band(0.051, 0.062, 0.058, cream)
@@ -78,6 +81,9 @@ func _boot(id: String, side: float) -> void:
 	part("Shaft", M.profile([Vector4(0.049, -0.012, 0.05, 0), Vector4(0.055, 0.036, 0.063, 0),
 		Vector4(0.056, h, 0.063, -0.002)]), mat)
 	match id:
+		"mag":
+			_band(h - 0.025, h, 0.06, shadow)
+			box("ShinPlate", light, Vector3(0, 0.064, 0.059), Vector3(0.072, 0.086, 0.022))
 		"hiking":
 			_band(h - 0.022, h, 0.06, shadow)
 			for i in 2:

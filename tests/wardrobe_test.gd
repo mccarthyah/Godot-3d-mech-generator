@@ -42,7 +42,7 @@ func _run() -> void:
 	avatar.play_animation("idle")
 	var player: AnimationPlayer = avatar.get_node("AnimationPlayer")
 	player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
-	var counts := {"hat": 22, "outfit": 21, "cape": 6, "gloves": 11, "footwear": 11, "facial_hair": 11}
+	var counts := {"hat": 23, "outfit": 23, "armor": 3, "cape": 6, "gloves": 12, "footwear": 12, "facial_hair": 11}
 	for prop in counts:
 		var picker: OptionButton = ui._options[prop].button
 		_check(picker.item_count >= counts[prop], "Missing entries in " + prop)
@@ -93,7 +93,7 @@ func _run() -> void:
 			_check(hand.get_meta("style") == p.gloves and hand.has_node("Palm"), "Wrong glove")
 			_check(hand.has_node("Cuff") == (p.gloves != "none"), "Glove cuff mismatch")
 			_check(foot.get_meta("style") == p.footwear, "Wrong footwear")
-			_check(boot.has_node("Shaft") == (p.footwear in ["pirate", "hiking", "snow", "armour"]), "Boot shaft")
+			_check(boot.has_node("Shaft") == (p.footwear in ["pirate", "hiking", "snow", "armour", "mag"]), "Boot shaft")
 			var sole: MeshInstance3D = foot.get_node("Sole")
 			_check(is_equal_approx(sole.get_aabb().position.y, -Character.Motion.ANKLE), "Sole height")
 		var hem: MeshInstance3D = skirt.get_node("Pleats")
@@ -189,6 +189,36 @@ func _run() -> void:
 		skirt.get_node("Pleats").mesh == null, "Reset left clothing")
 	_check(beard.get_child_count() == 0 and not avatar._arms.r.hand.has_node("Cuff"), "Reset left accessories")
 	_check(avatar._legs.l.foot.has_node("Sneaker"), "Reset lost sneakers")
+	_check(CharacterParams.parse({"armor": "bad"}).armor == "none", "Invalid armor")
+	for style in ["natural", "stylized"]:
+		var base := CharacterParams.new()
+		base.body_style = style
+		ui.set_params(base)
+		for kit in ["recon", "siege"]:
+			ui._soldier_kit(kit)
+			await process_frame
+			await process_frame
+			var soldier := avatar.get_params()
+			_check(soldier.armor == kit and soldier.body_style == style, "Kit changed body or lost armor")
+			_check(CharacterParams.parse(soldier.to_dict()).to_dict() == soldier.to_dict(), "Kit preset")
+			var plate: MeshInstance3D = avatar._torso.get_node("ChestPlate")
+			soldier.armor_color = Color("aa6633")
+			ui.set_params(soldier)
+			var model := avatar.export_copy()
+			_check(plate.material_override.albedo_color == soldier.armor_color, "Armor dye")
+			_check(model.has_node(HEAD + "/Headwear/Visor"), "Missing visor")
+			for side in ["l", "r"]:
+				var arm: Dictionary = avatar._arms[side]
+				_check(arm.fore.has_node("Bracer") == (kit == "siege"), "Wrong arm protection")
+				_check(model.has_node(avatar.get_path_to(arm.upper.get_node("Pauldron"))), "Lost pauldron")
+				_check(avatar._legs[side].shin.has_node("KneeGuard"), "Missing knee guard")
+			model.free()
+			soldier.armor = "none"
+			ui.set_params(soldier)
+			await process_frame
+			await process_frame
+			_check(not avatar._torso.has_node("Carrier") and not avatar._legs.l.shin.has_node("KneeGuard"), "Armor removal")
+			_check(avatar._torso.has_node("Zip" if kit == "recon" else "Circuit"), "Uniform missing")
 	print("Wardrobe checks finished with %d failures" % failures)
 	quit(1 if failures else 0)
 

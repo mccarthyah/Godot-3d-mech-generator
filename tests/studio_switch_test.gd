@@ -49,6 +49,8 @@ func _run() -> void:
 	var character := await _open(mech.heading, Switcher.CHARACTER)
 	var ui: CreatorUI = character._ui
 	_check(ui._history.is_empty(), "Character starts with undo history")
+	ui._cycle("body_style", 1)
+	ui._soldier_kit("siege")
 	ui._cycle("hat", 3)
 	ui._sliders.build.value = 0.9
 	var look := ui.get_params().to_dict()
@@ -77,8 +79,12 @@ func _run() -> void:
 	ui = character._ui
 	_check(ui.get_params().to_dict() == look, "Character lost")
 	_check(character._character.get_params().hat == look.hat, "Avatar out of date")
-	_check(ui._history.size() == 2 and not ui._undo_buttons[0].disabled, "Character undo lost")
+	_check(ui._history.size() == 4 and not ui._undo_buttons[0].disabled, "Character undo lost")
 	ui._step_history(false)
+	ui._step_history(false)
+	_check(ui.get_params().is_natural() and ui.get_params().armor == "siege", "Soldier kit lost")
+	ui._step_history(false)
+	_check(ui.get_params().is_natural() and ui.get_params().armor == "none", "Kit undo changed body")
 	ui._step_history(false)
 	_check(ui.get_params().to_dict() == CharacterParams.new().to_dict(), "Character undo")
 

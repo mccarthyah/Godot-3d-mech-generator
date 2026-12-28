@@ -73,6 +73,8 @@ var _value_formats := {}
 var _sliders := {}
 var _pickers := {}
 var _options := {}
+var _body_style_row: HBoxContainer
+var _cycle_buttons: Array[Button] = []
 var _status_label: Label
 var switcher: Switcher
 var _slot_button: OptionButton
@@ -166,7 +168,11 @@ func _apply_layout(portrait: bool) -> void:
 	for control: Control in [_history_rows[0], _history_rows[1], _edit_button, _done_button, _hint, _motion_scroll]:
 		control.visible = not portrait
 	_sprites_button.reparent(_pages.Export if portrait else _header, false)
+	_body_style_row.reparent(_pages.Body if portrait else _header, false)
+	for button in _cycle_buttons:
+		button.visible = not portrait
 	if portrait:
+		_pages.Body.move_child(_body_style_row, 0)
 		_pages.Export.move_child(_sprites_button, 0)
 	_motion_list.reparent(_pages.Motion if portrait else _motion_gutter, false)
 	_views.reparent(_pages.Motion if portrait else self, false)
@@ -310,10 +316,20 @@ func _build() -> void:
 	var stack := _content
 	_header = _page(stack, "")
 	_build_header()
+	_body_style_row = _option("Body style", "body_style", ["Stylized", "Semi-realistic"], ["stylized", "natural"])
 	_page(stack, "Wardrobe")
+	_section("Future soldier kits")
+	var kits := HBoxContainer.new()
+	_content.add_child(kits)
+	for id in ["recon", "siege"]:
+		var button := _button(id.capitalize(), _soldier_kit.bind(id))
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.custom_minimum_size.y = 36
+		kits.add_child(button)
 	_section("Wardrobe")
 	_wardrobe_row("Hat", "hat", Wardrobe.HATS)
 	_wardrobe_row("Outfit", "outfit", Wardrobe.OUTFITS)
+	_wardrobe_row("Armor", "armor", Wardrobe.ARMOR)
 	_wardrobe_row("Cape", "cape", Wardrobe.CAPES)
 	_wardrobe_row("Shoes", "footwear", Wardrobe.FOOTWEAR)
 	_wardrobe_row("Gloves", "gloves", Wardrobe.GLOVES)
@@ -563,6 +579,26 @@ func _open_sprites() -> void:
 	_sprite_dialog.popup_centered()
 
 
+func _soldier_kit(id: String) -> void:
+	var p := _params.duplicate()
+	var heavy := id == "siege"
+	p.outfit = "vector" if heavy else "patrol"
+	p.armor = id
+	p.hat = "sentinel"
+	p.cape = "none"
+	p.gloves = "pulse"
+	p.footwear = "mag"
+	p.sleeve_length = 1.0
+	p.bottom_length = 1.0
+	p.top_color = Color("303c50") if heavy else Color("536753")
+	p.bottom_color = Color("242c38") if heavy else Color("303e38")
+	p.armor_color = Color("7894aa") if heavy else Color("657348")
+	p.hat_color = p.armor_color
+	p.glove_color = p.bottom_color
+	p.shoe_color = p.bottom_color
+	set_params(p)
+
+
 func _build_body_section() -> void:
 	_section("Body")
 	_slider("Height", 1.45, 2.05, 0.01, "height", "%.2f m")
@@ -577,7 +613,7 @@ func _build_skin_section() -> void:
 
 func _build_hair_section() -> void:
 	_section("Hair")
-	_option("Style", "hair_style", ["Bald", "Short", "Bob", "Long", "Ponytail", "Curly"],
+	_option("Cut", "hair_style", ["Bald", "Short", "Bob", "Long", "Ponytail", "Curly"],
 			["bald", "short", "bob", "long", "ponytail", "curly"])
 	_color("Colour", "hair_color", Palettes.HAIR)
 
@@ -654,6 +690,8 @@ func _build_outfit_section() -> void:
 	_section("Colours & fit")
 	_color("Fabric", "top_color", Palettes.TOPS)
 	_color("Contrast", "bottom_color", Palettes.BOTTOMS)
+	_color("Armor", "armor_color", [Color("60788b"), Color("c7d3db"), Color("384334"),
+		Color("ba9464"), Color("c44231"), Color("235776"), Color("55506a"), Color("252c36")])
 	_color("Hat", "hat_color", DYES)
 	_color("Cape", "cape_color", DYES)
 	_color("Shoes", "shoe_color", LEATHERS)
@@ -826,6 +864,7 @@ func _wardrobe_row(title: String, prop: String, catalog: Dictionary) -> void:
 	var prev := _button("<", _cycle.bind(prop, -1))
 	var next := _button(">", _cycle.bind(prop, 1))
 	for button in [prev, next]:
+		_cycle_buttons.append(button)
 		button.custom_minimum_size = Vector2(29, 36)
 		button.add_theme_stylebox_override("normal", _flat(Color("223550"), 6))
 		button.add_theme_stylebox_override("hover", _flat(PRIMARY_HOVER, 6))
@@ -845,7 +884,7 @@ func _cycle(prop: String, direction: int) -> void:
 	_on_option(index, prop, _options[prop].values)
 
 
-func _option(title: String, prop: String, labels: Array[String], values: Array[String]) -> void:
+func _option(title: String, prop: String, labels: Array[String], values: Array[String]) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	var label := Label.new()
 	label.text = title
@@ -864,6 +903,7 @@ func _option(title: String, prop: String, labels: Array[String], values: Array[S
 	row.add_child(option)
 	_content.add_child(row)
 	_options[prop] = {"button": option, "labels": labels, "values": values}
+	return row
 
 
 func _button(text: String, callable: Callable) -> Button:
@@ -988,6 +1028,7 @@ func _randomize() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
 	var fresh := CharacterParams.new()
+	fresh.body_style = _params.body_style
 	fresh.height = rng.randf_range(1.55, 1.95)
 	fresh.build = rng.randf_range(0.25, 0.85)
 	fresh.head_size = rng.randf_range(0.9, 1.12)

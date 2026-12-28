@@ -102,6 +102,8 @@ func _check_portrait(scene: Node) -> void:
 		ui._tab_buttons[tab].pressed.emit()
 		await process_frame
 		_check(ui._face_scroll.visible == (tab == "Face"), "Wrong page for " + tab)
+		_check(ui._options.body_style.button.is_visible_in_tree() == (tab == "Body"), "Body style tab")
+		_check(ui._options.armor.button.is_visible_in_tree() == (tab == "Wardrobe"), "Armor tab")
 		var scroll := ui._face_scroll if tab == "Face" else ui._main_scroll
 		_check(scroll.get_child(0).get_combined_minimum_size().x <= scroll.size.x, tab + " is cut off")
 		_check((camera._view == CameraController.View.FACE) == (tab == "Face"), "Wrong view for " + tab)
@@ -123,18 +125,25 @@ func _check_portrait(scene: Node) -> void:
 	_check(ui._panel.get_rect().is_equal_approx(desktop[0]), "Side panel moved")
 	_check(lens.position.is_equal_approx(desktop[1]) and lens.h_offset == desktop[2] and lens.v_offset == desktop[3], "Desktop view moved")
 	_check(ui._motion_scroll.is_visible_in_tree() and ui._motion_list.is_visible_in_tree() and ui._views.get_parent() == ui, "Side controls missing")
+	_check(ui._options.body_style.button.is_visible_in_tree(), "Desktop body style missing")
 	_check(ui._header.get_child(0) == ui.switcher and ui._header.visible, "Header order")
 
 
 ## Head, hat and feet stay between the top of the screen and the sheet.
 func _check_framing(ui: CreatorUI, lens: Camera3D) -> void:
+	for style in ["stylized", "natural"]:
+		await _check_body_framing(ui, lens, style)
+
+
+func _check_body_framing(ui: CreatorUI, lens: Camera3D, style: String) -> void:
 	for height: float in [1.45, 2.05]:
 		var p := CharacterParams.new()
+		p.body_style = style
 		p.height = height
 		p.hat = "wizard"
 		ui.set_params(p)
 		await _settle()
-		var crown := height * (1.0 + CharacterParams.Wardrobe.clearance(p.hat) * 0.15)
+		var crown := height * (1.0 + CharacterParams.Wardrobe.clearance(p.hat) * p.head_radius())
 		var top := lens.unproject_position(Vector3(0, crown, 0))
 		var feet := lens.unproject_position(Vector3.ZERO)
 		_check(top.y > 0 and feet.y < 500, "Cropped at %.2f m: %s %s" % [height, top, feet])

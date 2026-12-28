@@ -99,7 +99,7 @@ machine.
 | `F` | Fight idle |
 | `J` / `K` | Jab / cross |
 | `L` / `U` | Hook / uppercut |
-| `Z` / `X` / `C` | Low / mid / high kick |
+| `Z` / `X` / `C` | Low / mid / high side kick |
 | `0` | Stop and stand still |
 
 On a phone held upright, the controls move to tabs in a sheet below the
@@ -110,9 +110,9 @@ Use the Animations panel or the number keys. The preview starts in idle.
 Jump and wave play once, then return to the previous loop or standing pose.
 The **Fight** buttons work with any outfit. Each strike plays once and
 returns to **Fight Idle**. Select **Idle** or **Stop** to leave the stance.
-Drag to a side view to compare reach and kick height.
+Use the front view to compare the pivot, reach and height of each side kick.
 
-![Fight stance, punches and kicks](docs/fight-preview.webp)
+![Low, mid and high side kicks](docs/side-kicks.webp)
 
 [Compare the eight poses](docs/fight-poses.png) - [See the controls](docs/fight-controls.png)
 
@@ -197,9 +197,26 @@ eye colour and use the classic face. The current face appears in both the
 
 ![Eight examples rendered in the face editor](docs/face-options.png)
 
+## Body style and soldier kits
+
+Use **Body style** near the top of the panel (under **Body** in portrait)
+to switch between **Stylized** and **Semi-realistic**. Both styles share
+the same face settings, wardrobe and animations. **Randomize look** keeps
+the selected style. Older presets open in Stylized with no armour.
+
+Under **Future soldier kits**, choose **Recon** for a Patrol uniform and
+utility vest or **Siege** for a Vector suit with segmented plates and bracers.
+Both equip a Sentinel helmet, Pulse gloves and Mag boots. A kit replaces
+clothing, fit and dyes, removes the cape and takes one undo step.
+
+Use **Armor** to change the armour separately from the outfit. **No armor**
+removes the plates. Removing the helmet reveals the hair and beard again.
+
+![Recon and Siege on both body styles](docs/future-soldiers.png)
+
 ## Wardrobe
 
-Use the arrows to try the next or previous item, or open a list to pick a
+On desktop, use the arrows to try the next or previous item, or open a list to pick a
 specific style. Hats, outfits, capes, shoes, gloves, facial hair and glasses
 are independent. **Randomize look** includes all seven choices. **Reset** restores the original hoodie.
 
@@ -220,7 +237,7 @@ Use **Hands** to inspect the right glove. This view stops active gestures and
 movement so the hand stays in frame. **Feet** shows both shoes. Start a walk,
 jump or crouch to return to the full body, or click **Full body**.
 
-**Colours & fit** changes fabric, contrast, hat, cape, shoe, glove and beard
+**Colours & fit** changes fabric, contrast, armour, hat, cape, shoe, glove and beard
 colours independently. Some styles use the hat dye on plumes or gems. Use **Hem length** to
 adjust a skirt or robe, or trouser length on outfits without a skirt. Robes
 and dresses have fitted leggings. Sleeves adjust separately.
@@ -254,6 +271,8 @@ scripts/avatar_details.gd     hairstyles, accessories, materials and clothing
 scripts/face_geometry.gd      head profile, eye placement, brows and mouth
 scripts/wardrobe_catalog.gd   stable style IDs, labels and camera clearance
 scripts/wardrobe_parts.gd     shared mesh builders and dye materials
+scripts/natural_face.gd       semi-realistic facial geometry
+scripts/soldier_gear.gd       modular armour for both body styles
 scripts/headwear.gd           helmets, crowns and hats
 scripts/outfits.gd            fitted tops, sleeves, skirts and coat tails
 scripts/capes.gd              pleated cape panels and shoulder details
@@ -340,6 +359,7 @@ After importing the project, run the headless checks. The final command needs
 a graphical renderer and exercises the full sprite export.
 
 ```bash
+godot --headless --script res://tests/body_style_test.gd
 godot --headless --script res://tests/avatar_motion_test.gd
 godot --headless --script res://tests/wardrobe_test.gd
 godot --headless --script res://tests/face_features_test.gd

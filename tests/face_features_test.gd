@@ -67,6 +67,13 @@ func _run() -> void:
 
 	character._eye_group.scale.y = 0.08
 	_check_export(character, "user://" + slot + ".tscn")
+	p.body_style = "natural"
+	ui.set_params(p)
+	_check_export(character, "user://" + slot + "_natural.tscn")
+	p.body_style = "stylized"
+	ui.set_params(p)
+	character._rebuild()
+	face = head.get_node("Face").mesh
 	ui._cycle("brow_style", 3)
 	ui._cycle("mouth_style", -4)
 	await process_frame
@@ -115,4 +122,9 @@ func _check_export(character: Character, path: String) -> void:
 		_check(node.visible and node.mesh.get_aabb().is_equal_approx(live.mesh.get_aabb()), "Exported " + part)
 	_check(head.get_node("Eyes").scale.y == 1.0 and head.get_node("Eyes/Left").transform.is_equal_approx(
 		character._head.get_node("Eyes/Left").transform), "Blink changed exported eyes")
+	if character.params.is_natural():
+		var eyes: MeshInstance3D = head.get_node("Eyes/LidsLeft")
+		_check(eyes.visible and eyes.mesh != null and eyes.material_override.vertex_color_use_as_albedo,
+			"Missing semi-realistic eye colours")
+		_check(head.get_node("UpperLip").visible and not head.get_node("Nose").visible, "Wrong face style")
 	model.free()

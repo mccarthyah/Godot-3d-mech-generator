@@ -2,6 +2,7 @@ extends RefCounted
 ## The head and its features share a profile in head-local coordinates.
 ## Keep the skull above the eyes unchanged so existing hats and hair still fit.
 const M = preload("res://scripts/mesh_factory.gd")
+const Natural = preload("res://scripts/natural_face.gd")
 const POWER := 0.9
 const BASE := [
 	Vector4(0.09, -0.925, 0.10, 0.16), Vector4(0.34, -0.89, 0.37, 0.14),
@@ -19,6 +20,14 @@ const PROFILES := {
 	"square": [0.18, 0.54, 0.78, 0.87, 0.913, 0.938, 0.012],
 	"heart": [0.06, 0.22, 0.39, 0.60, 0.804, 0.953, 0.018]
 }
+var _natural := false
+var _nose: MeshInstance3D
+var _nostrils: Array[MeshInstance3D] = []
+var _lids: Array[MeshInstance3D] = []
+var _upper_lip: MeshInstance3D
+var _lower_lip: MeshInstance3D
+var _levels := PackedFloat64Array()
+var _surface: Array
 var _rows: Array = []
 var _last: CharacterParams
 var _skin: MeshInstance3D
@@ -32,6 +41,17 @@ var _tongue: MeshInstance3D
 
 func create(head: Node3D, eyes: Node3D, skin: Material, brow: Material, ink: Material) -> void:
 	_eyes = eyes
+	_nose = head.get_node("Nose")
+	_upper_lip = _part(head, "UpperLip", MaterialFactory.cloth(Color.WHITE, 0.73))
+	_lower_lip = _part(head, "LowerLip", MaterialFactory.cloth(Color.WHITE, 0.62))
+	var eye_mat := MaterialFactory.eye(Color.WHITE)
+	eye_mat.vertex_color_use_as_albedo = true
+	eye_mat.vertex_color_is_srgb = true
+	eye_mat.metallic_specular = 0.15
+	eye_mat.roughness = 0.6
+	for side in ["Left", "Right"]:
+		_nostrils.append(_part(head, "Nostril" + side, ink))
+		_lids.append(_part(eyes, "Lids" + side, eye_mat))
 	_skin = _part(head, "Face", skin)
 	_brows = [_part(head, "BrowLeft", brow), _part(head, "BrowRight", brow)]
 	_mouth = _part(head, "Mouth", ink)
@@ -51,13 +71,17 @@ func _part(head: Node3D, label: String, material: Material) -> MeshInstance3D:
 
 
 func update(p: CharacterParams) -> bool:
-	var shape := not _last or p.face_shape != _last.face_shape or p.jaw_width != _last.jaw_width \
+	var shape := not _last or _natural != p.is_natural() or p.face_shape != _last.face_shape or p.jaw_width != _last.jaw_width \
 			or p.chin_length != _last.chin_length
+	_natural = p.is_natural()
 	if shape:
 		_fit_skin(p)
+	if _natural:
+		_upper_lip.material_override.albedo_color = p.skin.lerp(Color("8d3540"), 0.48).darkened(0.12)
+		_lower_lip.material_override.albedo_color = p.skin.lerp(Color("b14c58"), 0.43)
 	var eyes_changed := shape or p.eye_spacing != _last.eye_spacing or p.eye_size != _last.eye_size \
 			or p.eye_shape != _last.eye_shape or p.eye_tilt != _last.eye_tilt
-	if eyes_changed:
+	if eyes_changed or (_natural and p.eye_color != _last.eye_color):
 		_fit_eyes(p)
 	if eyes_changed or p.brow_style != _last.brow_style or p.brow_height != _last.brow_height \
 			or p.brow_thickness != _last.brow_thickness or p.brow_tilt != _last.brow_tilt:
@@ -82,8 +106,24 @@ func _fit_skin(p: CharacterParams) -> void:
 		row.x = minf(0.973, row.x * lerpf(1.0, p.jaw_width, weight))
 		row.y -= weight * (p.chin_length - 1.0) * 0.54
 		_rows[i] = row
-	_skin.mesh = M.profile(_rows, 56, POWER)
+	_surface = Natural.smooth_rows(_rows) if _natural else _rows
+	_levels.resize(_surface.size())
+	for i in _surface.size():
+		_levels[i] = _surface[i].y
+	_skin.mesh = Natural.profile(_surface, POWER) if _natural else M.profile(_rows, 56, POWER)
+	_nose.visible = not _natural
+	_eyes.position.y = -0.064 if _natural else -0.108
+	for i in 2:
+		_eyes.get_child(i).visible = not _natural
+		_lids[i].visible = _natural
+		_nostrils[i].visible = _natural
+		if _natural:
+			var x := -0.092 if i == 0 else 0.092
+			_nostrils[i].mesh = _band(x, 0.037, func(u: float) -> Vector2:
+				var y := -0.331 + signf(x) * u * 0.006
+				return Vector2(y - 0.009 * (1.0 - u*u), y + 0.009 * (1.0 - u*u)), 0.005)
 	for dot in _spots:
+		dot.visible = not _natural
 		dot.position.z = _depth(dot.position.x, dot.position.y) + 0.006
 
 
@@ -108,15 +148,13 @@ func jaw_point(point: Vector3) -> Vector3:
 
 func _depth(x: float, y: float) -> float:
 	# Invert the same superellipse used by MeshFactory.profile.
-	for i in range(1, _rows.size()):
-		var upper: Vector4 = _rows[i]
-		if y > upper.y:
-			continue
-		var lower: Vector4 = _rows[i - 1]
-		var row := lower.lerp(upper, clampf(inverse_lerp(lower.y, upper.y, y), 0.0, 1.0))
-		var ratio := minf(1.0, absf(x) / row.x)
-		return row.w + row.z * pow(1.0 - pow(ratio, 2.0 / POWER), POWER * 0.5)
-	return 0.0
+	var i := clampi(_levels.bsearch(y), 1, _surface.size() - 1)
+	var upper: Vector4 = _surface[i]
+	var lower: Vector4 = _surface[i - 1]
+	var row := lower.lerp(upper, clampf(inverse_lerp(lower.y, upper.y, y), 0.0, 1.0))
+	var ratio := minf(1.0, absf(x) / row.x)
+	var contour := Natural.relief(x, y) if _natural else 0.0
+	return contour + row.w + row.z * pow(1.0 - pow(ratio, 2.0 / POWER), POWER * 0.5)
 
 
 func _fit_eyes(p: CharacterParams) -> void:
@@ -132,6 +170,9 @@ func _fit_eyes(p: CharacterParams) -> void:
 			tilt -= 0.08
 	for i in 2:
 		var side := -1.0 if i == 0 else 1.0
+		if _natural:
+			_lids[i].mesh = Natural.eye(p, side, _eyes.position.y, _depth)
+			continue
 		var eye := _eyes.get_child(i) as Node3D
 		var x := 0.358 * side * p.eye_spacing
 		eye.position = Vector3(x, 0, _depth(x, _eyes.position.y) - 0.009)
@@ -148,6 +189,8 @@ func _fit_brows(p: CharacterParams) -> void:
 		var side := -1.0 if i == 0 else 1.0
 		var center := side * (0.358 * p.eye_spacing + 0.018)
 		var height := 0.202 + 0.070 * p.brow_height + 0.16 * (p.eye_size - 1.0)
+		if _natural:
+			height = 0.072 + 0.047 * p.brow_height + 0.06 * (p.eye_size - 1.0)
 		var slope := tan(deg_to_rad(p.brow_tilt)) * 0.18
 		var edge := func(u: float) -> Vector2:
 			var t := u * side
@@ -158,14 +201,19 @@ func _fit_brows(p: CharacterParams) -> void:
 				"angled": y += 0.070 * t + 0.038 - 0.08 * absf(t - 0.48)
 				"worried": y += 0.035 * (1.0 - t * t) - 0.081 * t
 			var r := (0.011 + 0.031 * (1.0 - t * t) - 0.007 * t) * p.brow_thickness
+			if _natural:
+				y = lerpf(height, y, 0.72)
+				r *= 0.66
 			return Vector2(y - r, y + r)
-		node.mesh = _band(center, 0.185, edge, 0.014)
+		node.mesh = _band(center, 0.225 if _natural else 0.185, edge, 0.009 if _natural else 0.014)
 
 
 func _fit_mouth(p: CharacterParams) -> void:
 	var style := p.mouth_style
 	var y := -0.532 + p.mouth_height * 0.066
 	var half := (0.109 if style == "surprise" else 0.23) * p.mouth_width
+	if _natural:
+		half *= 1.17
 	var edge := func(u: float) -> Vector2:
 		var curve := 1.0 - u * u
 		var center := y
@@ -178,7 +226,23 @@ func _fit_mouth(p: CharacterParams) -> void:
 				center += 0.052 - 0.067 * curve
 				radius = 0.007 + (0.104 if style == "laugh" else 0.069) * curve
 			"surprise": radius = 0.108 * sqrt(maxf(0.0, curve))
+		if _natural:
+			center = lerpf(y, center, 0.58)
+			if style not in ["laugh", "grin", "surprise"]:
+				radius *= 0.45
 		return Vector2(center - radius, center + radius)
+	_upper_lip.visible = _natural
+	_lower_lip.visible = _natural
+	if _natural:
+		var upper := func(u: float) -> Vector2:
+			var line: float = edge.call(u).y
+			var bow := 0.031 + 0.017 * exp(-pow((absf(u) - 0.3) / 0.22, 2))
+			return Vector2(line - 0.004, line + bow * (1.0 - u * u))
+		var lower := func(u: float) -> Vector2:
+			var line: float = edge.call(u).x
+			return Vector2(line - 0.052 * (1.0 - u * u), line + 0.004)
+		_upper_lip.mesh = _band(0.0, half, upper, 0.008, 0.014)
+		_lower_lip.mesh = _band(0.0, half, lower, 0.008, 0.018)
 	_mouth.mesh = _band(0.0, half, edge, 0.012)
 	_teeth.visible = style in ["grin", "laugh"]
 	_tongue.visible = style == "laugh"
@@ -195,7 +259,7 @@ func _fit_mouth(p: CharacterParams) -> void:
 
 
 ## Lay each strip across the cheek, including its vertical curvature.
-func _band(center: float, half: float, edges: Callable, offset: float) -> ArrayMesh:
+func _band(center: float, half: float, edges: Callable, offset: float, fullness := 0.0) -> ArrayMesh:
 	const STEPS := 32
 	const ROWS := 5
 	var surface := SurfaceTool.new()
@@ -206,7 +270,8 @@ func _band(center: float, half: float, edges: Callable, offset: float) -> ArrayM
 		var limits: Vector2 = edges.call(u)
 		for j in ROWS:
 			var y := lerpf(limits.x, limits.y, float(j) / (ROWS - 1))
-			surface.add_vertex(Vector3(x, y, _depth(x, y) + offset))
+			var bulge := fullness * sin(PI * j / (ROWS - 1)) * (1.0 - u * u)
+			surface.add_vertex(Vector3(x, y, _depth(x, y) + offset + bulge))
 			if i < STEPS and j < ROWS - 1:
 				var k := i * ROWS + j
 				for index in [k, k + 1, k + ROWS, k + ROWS, k + 1, k + ROWS + 1]:
