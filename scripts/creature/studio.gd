@@ -205,25 +205,7 @@ func _refresh() -> void:
 	if kind != last_kind:
 		last_kind = kind
 		animations.clear()
-		var clips: Array[String] = ["Idle", "Walk", "Run", "Jump", "Bite"]
-		if kind in [4, 5, 8]:
-			clips.append("Fly")
-		elif kind == 7:
-			clips = ["Idle", "Walk", "Swim", "Bite"]
-		elif kind == 6:
-			clips = ["Idle", "Walk", "Slither", "Bite"]
-		if kind in [0, 1, 4, 5]:
-			clips.append_array(["Trot", "Creep", "Sprint", "Pounce", "Land"])
-		if kind in [4, 5, 8]:
-			clips.append_array(["Glide", "Wing Display", "Takeoff", "Touchdown", "Fold Wings"])
-		if kind in [0, 1, 5, 6, 7]:
-			clips.append("Tail Whip")
-		if kind in [0, 1, 4, 5, 8]:
-			clips.append("Claw Swipe")
-		clips.append_array(["Shake Off", "Celebrate", "Stagger", "Sleep", "Wake Up"])
-		if kind in [0, 1, 4, 5]:
-			clips.append_array(["Sit", "Eat", "Drink"])
-		clips.append_array(["Headbutt", "Threaten", "Sniff", "Roar", "Look Around", "Dodge", "Attack", "Heavy Attack", "Cast", "Guard", "Damage", "Faint"])
+		var clips := Definition.clips_for(kind)
 		for clip in clips:
 			animations.add_item(clip)
 		animations.select(0)
@@ -449,7 +431,7 @@ func _build_ui() -> void:
 			_schedule_refresh())
 	box = pages["Body"]
 	var anatomy_toggle := Button.new()
-	anatomy_toggle.text = "Organic shaping ▸"
+	anatomy_toggle.text = "Organic shaping â–¸"
 	anatomy_toggle.toggle_mode = true
 	_style_control(anatomy_toggle, 52.0, 18)
 	box.add_child(anatomy_toggle)
@@ -459,7 +441,7 @@ func _build_ui() -> void:
 	box.add_child(anatomy_group)
 	anatomy_toggle.toggled.connect(func(open: bool):
 		anatomy_group.visible = open
-		anatomy_toggle.text = "Organic shaping ▾" if open else "Organic shaping ▸")
+		anatomy_toggle.text = "Organic shaping â–¾" if open else "Organic shaping â–¸")
 	for key in Definition.ANATOMY_CONTROLS:
 		control_labels[key] = _label(anatomy_group, key.replace("_"," ").capitalize())
 		var slider := HSlider.new()
@@ -623,7 +605,7 @@ func _build_ui() -> void:
 	_style_control(region_picker, 54.0, 18)
 	box.add_child(region_picker)
 	var lock_toggle := Button.new()
-	lock_toggle.text = "Feature locks ▸"
+	lock_toggle.text = "Feature locks â–¸"
 	lock_toggle.toggle_mode = true
 	_style_control(lock_toggle, 54.0, 18)
 	box.add_child(lock_toggle)
@@ -633,7 +615,7 @@ func _build_ui() -> void:
 	box.add_child(lock_grid)
 	lock_toggle.toggled.connect(func(enabled: bool):
 		lock_grid.visible = enabled
-		lock_toggle.text = "Feature locks ▾" if enabled else "Feature locks ▸")
+		lock_toggle.text = "Feature locks â–¾" if enabled else "Feature locks â–¸")
 	for key in design.values:
 		var lock := CheckBox.new()
 		lock.text = str(key).capitalize()
@@ -648,7 +630,7 @@ func _build_ui() -> void:
 	box.move_child(lock_grid, box.get_child_count() - 1)
 	_label(box, "Creature presets")
 	var presets := OptionButton.new()
-	for title in ["Ember fox", "Storm wolf", "Moon cat", "Stone bear", "Forest reptile", "Ember imp", "Aqua slime", "Moon spirit", "Storm bird", "Crystal dragon", "Forest serpent", "Reef swimmer", "Jade beetle", "Bloom guardian"]:
+	for title in Definition.PRESET_NAMES:
 		presets.add_item(title)
 	_style_control(presets, 54.0, 18)
 	box.add_child(presets)
@@ -1030,7 +1012,7 @@ func _sync_attachments() -> void:
 	var index := attachment_picker.selected
 	attachment_picker.clear()
 	for i in entries.size():
-		attachment_picker.add_item("%d · %s" % [i+1, Definition.ATTACHMENT_TYPES[int(entries[i].kind)]])
+		attachment_picker.add_item("%d Â· %s" % [i+1, Definition.ATTACHMENT_TYPES[int(entries[i].kind)]])
 	if not entries.is_empty():
 		index = clampi(index, 0, entries.size()-1)
 		attachment_picker.select(index)
@@ -1053,7 +1035,7 @@ func _edit_attachment(key: String, value: Variant) -> void:
 	_schedule_refresh()
 
 func _build_studio_tools(box: VBoxContainer) -> void:
-	_label(box, "Genetics · selected library creature is parent B")
+	_label(box, "Genetics Â· selected library creature is parent B")
 	var mutation := HSlider.new()
 	mutation.max_value = 0.2
 	mutation.step = 0.01

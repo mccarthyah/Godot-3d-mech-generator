@@ -44,4 +44,6 @@ static func bake(item: MeshInstance3D) -> void:
 	item.material_override = portable
 
 static func _sample(img: Image, uv: Vector2) -> Color:
-	return img.get_pixel(int(fposmod(uv.x, 1.0) * img.get_width()), int(fposmod(uv.y, 1.0) * img.get_height()))
+	var x := posmod(floori(uv.x * img.get_width()), img.get_width())
+	var y := posmod(floori(uv.y * img.get_height()), img.get_height())
+	return img.get_pixel(x, y)

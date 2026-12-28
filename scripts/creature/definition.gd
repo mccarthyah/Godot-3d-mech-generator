@@ -1,5 +1,6 @@
 extends RefCounted
 
+const PRESET_NAMES := ["Ember fox", "Storm wolf", "Moon cat", "Stone bear", "Forest reptile", "Ember imp", "Aqua slime", "Moon spirit", "Storm bird", "Crystal dragon", "Forest serpent", "Reef swimmer", "Jade beetle", "Bloom guardian"]
 const OPTIONS := {
  "personality": ["Balanced", "Playful", "Heavy", "Agile", "Timid", "Majestic"],
  "paint_pattern": ["None", "Stripes", "Spots", "Mottled", "Dorsal gradient", "Veins"],
@@ -312,3 +313,26 @@ func crossbreed(other: Dictionary, seed_value: int, mutation: float, locks: Arra
 			values[key] = clampf(lerpf(a, float(b), rng.randf()) + rng.randf_range(-mutation, mutation), low, high)
 		elif a is int and b is int and rng.randf() < 0.5:
 			values[key] = b
+
+
+static func clips_for(kind: int) -> Array[String]:
+	var clips: Array[String] = ["Idle", "Walk", "Run", "Jump", "Bite"]
+	if kind in [4, 5, 8]:
+		clips.append("Fly")
+	elif kind == 7:
+		clips = ["Idle", "Walk", "Swim", "Bite"]
+	elif kind == 6:
+		clips = ["Idle", "Walk", "Slither", "Bite"]
+	if kind in [0, 1, 4, 5]:
+		clips.append_array(["Trot", "Creep", "Sprint", "Pounce", "Land"])
+	if kind in [4, 5, 8]:
+		clips.append_array(["Glide", "Wing Display", "Takeoff", "Touchdown", "Fold Wings"])
+	if kind in [0, 1, 5, 6, 7]:
+		clips.append("Tail Whip")
+	if kind in [0, 1, 4, 5, 8]:
+		clips.append("Claw Swipe")
+	clips.append_array(["Shake Off", "Celebrate", "Stagger", "Sleep", "Wake Up"])
+	if kind in [0, 1, 4, 5]:
+		clips.append_array(["Sit", "Eat", "Drink"])
+	clips.append_array(["Headbutt", "Threaten", "Sniff", "Roar", "Look Around", "Dodge", "Attack", "Heavy Attack", "Cast", "Guard", "Damage", "Faint"])
+	return clips

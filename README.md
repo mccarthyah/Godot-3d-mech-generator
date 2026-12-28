@@ -8,6 +8,21 @@ Use the studio name at the top of the panel to switch between Mech Studio,
 Character Creator, Creature Studio and Alien Generator. Each keeps its design
 and undo history until you close the app.
 
+## Character Forge plugin and scripting API
+
+Use **Project → Tools → Character Forge** to save an actor scene. For a
+preview, open `res://addons/character_forge/lineup.tscn` and press **F6**.
+The [API and agent guide](addons/character_forge/README.md) covers GDScript
+spawning, JSON rosters, CLI validation, game roles and motion controls.
+
+![Four actors spawned from one roster](docs/character-forge.png)
+
+This repository shares the generators with the studios. For another game,
+build the standalone addon with `python tools/package_character_forge.py`
+and extract `build/CharacterForge.zip` at the destination project root.
+The packager bundles the runtime scripts, texture maps, fur shader and
+rigged mech, and prefixes global classes to avoid common game class names.
+
 ## Mech Studio
 
 Press **Play** to open `res://scenes/mech_studio.tscn`.
@@ -240,6 +255,20 @@ Use **Armor** to change the armour separately from the outfit. **No armor**
 removes the plates. Removing the helmet reveals the hair and beard again.
 
 ![Recon and Siege on both body styles](docs/future-soldiers.png)
+
+### Enemy kits
+
+Choose one of the five **Enemy kits** in Character Creator to equip the
+complete outfit in a single undo step. Use **Hat** and **Armor** to swap
+parts independently. In the studio the HP labels show the default health
+of each Character Forge enemy preset.
+
+![Five future soldier armour tiers](docs/enemy-kits.png)
+
+[Character Forge](addons/character_forge/README.md#enemy-soldiers) can
+generate all five as reusable scenes from [soldiers.json](addons/character_forge/soldiers.json).
+The preset controls default health and speed for enemies. Equipping individual
+pieces or dressing a player, ally or NPC leaves their stats unchanged.
 
 ## Wardrobe
 

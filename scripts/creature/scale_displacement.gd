@@ -81,8 +81,9 @@ static func _midpoint(a: int, b: int, v: Array, n: Array, edges: Dictionary) -> 
 static func _sample(uv: Vector2) -> float:
 	var x: float = fposmod(uv.x, 1.0) * height_image.get_width()
 	var y: float = fposmod(uv.y, 1.0) * height_image.get_height()
-	var ix: int = int(x)
-	var iy: int = int(y)
+	# A tiny negative UV can round to exactly 1.0 after wrapping.
+	var ix: int = int(x) % height_image.get_width()
+	var iy: int = int(y) % height_image.get_height()
 	var nx: int = (ix + 1) % height_image.get_width()
 	var ny: int = (iy + 1) % height_image.get_height()
-	return lerpf(lerpf(height_image.get_pixel(ix, iy).r, height_image.get_pixel(nx, iy).r, x - ix), lerpf(height_image.get_pixel(ix, ny).r, height_image.get_pixel(nx, ny).r, x - ix), y - iy)
+	return lerpf(lerpf(height_image.get_pixel(ix, iy).r, height_image.get_pixel(nx, iy).r, x - floorf(x)), lerpf(height_image.get_pixel(ix, ny).r, height_image.get_pixel(nx, ny).r, x - floorf(x)), y - floorf(y))

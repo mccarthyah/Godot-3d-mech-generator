@@ -42,7 +42,7 @@ func _run() -> void:
 	avatar.play_animation("idle")
 	var player: AnimationPlayer = avatar.get_node("AnimationPlayer")
 	player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
-	var counts := {"hat": 23, "outfit": 23, "armor": 3, "cape": 6, "gloves": 12, "footwear": 12, "facial_hair": 11}
+	var counts := {"hat": 28, "outfit": 23, "armor": 8, "cape": 6, "gloves": 12, "footwear": 12, "facial_hair": 11}
 	for prop in counts:
 		var picker: OptionButton = ui._options[prop].button
 		_check(picker.item_count >= counts[prop], "Missing entries in " + prop)
@@ -79,7 +79,8 @@ func _run() -> void:
 		await process_frame
 		player.advance(0.1)
 		_check(avatar.is_playing("walk"), "Outfit change interrupted walk")
-		_check(avatar.get_node(HEAD + "/Glasses").visible, "Glasses hidden under " + p.hat)
+		var closed := p.hat == "sentinel" or p.hat in Catalog.ENEMY_KITS
+		_check(avatar.get_node(HEAD + "/Glasses").visible != closed, "Glasses visibility under " + p.hat)
 		_check(avatar.get_node(HEAD + "/Cap").visible == (p.hat == "cap"), "Cap visibility")
 		_check((hats.get_child_count() > 0) == (i >= 2), "Wrong hat geometry for " + p.hat)
 		_check((cape.get_child_count() > 0) == (p.cape != "none"), "Wrong cape geometry for " + p.cape)
@@ -194,8 +195,16 @@ func _run() -> void:
 		var base := CharacterParams.new()
 		base.body_style = style
 		ui.set_params(base)
-		for kit in ["recon", "siege"]:
-			ui._soldier_kit(kit)
+		for kit in ["recon", "siege"] + Catalog.ENEMY_KITS.keys():
+			if kit in Catalog.ENEMY_KITS:
+				var button := ui.find_child(kit.capitalize()+"Kit", true, false) as Button
+				var before := ui.get_params().to_dict()
+				button.pressed.emit()
+				ui._step_history(false)
+				_check(ui.get_params().to_dict() == before, "Kit undo " + kit)
+				ui._step_history(true)
+			else:
+				ui._soldier_kit(kit)
 			await process_frame
 			await process_frame
 			var soldier := avatar.get_params()
@@ -207,9 +216,15 @@ func _run() -> void:
 			var model := avatar.export_copy()
 			_check(plate.material_override.albedo_color == soldier.armor_color, "Armor dye")
 			_check(model.has_node(HEAD + "/Headwear/Visor"), "Missing visor")
+			if kit in Catalog.ENEMY_KITS:
+				var marker: String = {"runner":"Radio", "trooper":"Magazine", "breacher":"BlastShield",
+					"warden":"FieldCore", "titan":"Reactor"}[kit]
+				_check(model.find_child(marker, true, false) != null, "Missing exported kit part " + marker)
+				_check(soldier.hat == kit and hats.get_meta("style") == kit, "Helmet " + kit)
+				_check(not beard.visible, "Beard showing through helmet")
 			for side in ["l", "r"]:
 				var arm: Dictionary = avatar._arms[side]
-				_check(arm.fore.has_node("Bracer") == (kit == "siege"), "Wrong arm protection")
+				_check(arm.fore.has_node("Bracer") == (kit in ["siege", "breacher", "warden", "titan"]), "Wrong arm protection")
 				_check(model.has_node(avatar.get_path_to(arm.upper.get_node("Pauldron"))), "Lost pauldron")
 				_check(avatar._legs[side].shin.has_node("KneeGuard"), "Missing knee guard")
 			model.free()
@@ -218,7 +233,7 @@ func _run() -> void:
 			await process_frame
 			await process_frame
 			_check(not avatar._torso.has_node("Carrier") and not avatar._legs.l.shin.has_node("KneeGuard"), "Armor removal")
-			_check(avatar._torso.has_node("Zip" if kit == "recon" else "Circuit"), "Uniform missing")
+			_check(avatar._torso.has_node("Zip" if soldier.outfit == "patrol" else "Circuit"), "Uniform missing")
 	print("Wardrobe checks finished with %d failures" % failures)
 	quit(1 if failures else 0)
 

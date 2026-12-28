@@ -14,10 +14,9 @@ signal sheet_changed(fraction: float)
 const Wardrobe = preload("res://scripts/wardrobe_catalog.gd")
 const SpriteDialog = preload("res://scripts/sprite_dialog.gd")
 const Switcher = preload("res://scripts/studio_switcher.gd")
-const DYES: Array[Color] = [Color("ad2149"), Color("da6b29"), Color("dbac45"), Color("237658"),
-	Color("16888d"), Color("334d8f"), Color("6640a7"), Color("232339")]
-const LEATHERS: Array[Color] = [Color("202039"), Color("563228"), Color("a65b2f"), Color("ebdcca"),
-	Color("ad2149"), Color("237658"), Color("334d8f"), Color("6640a7")]
+const Looks = preload("res://scripts/character_looks.gd")
+const DYES = Looks.DYES
+const LEATHERS = Looks.LEATHERS
 const PANEL_RIGHT := 0.27
 const PANEL_MIN_WIDTH := 320.0
 const VIEWS_TOP := 0.93
@@ -326,6 +325,25 @@ func _build() -> void:
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.custom_minimum_size.y = 36
 		kits.add_child(button)
+	_section("Enemy kits")
+	var row: HBoxContainer
+	for index in Wardrobe.ENEMY_KITS.size():
+		if index % 2 == 0:
+			row = HBoxContainer.new()
+			_content.add_child(row)
+		var id: String = Wardrobe.ENEMY_KITS.keys()[index]
+		var stats: Dictionary = Wardrobe.ENEMY_KITS[id]
+		var button := _button("%s  %d HP" % [id.capitalize(), stats.health], _soldier_kit.bind(id))
+		button.name = id.capitalize() + "Kit"
+		button.tooltip_text = "Enemy defaults in Character Forge · %d HP · speed %.1f" % [stats.health, stats.speed]
+		button.add_theme_font_size_override("font_size", 14)
+		button.custom_minimum_size.y = 36
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var style := _flat(Color("21324a"), 6)
+		style.border_width_left = 5
+		style.border_color = Color(stats.plate)
+		button.add_theme_stylebox_override("normal", style)
+		row.add_child(button)
 	_section("Wardrobe")
 	_wardrobe_row("Hat", "hat", Wardrobe.HATS)
 	_wardrobe_row("Outfit", "outfit", Wardrobe.OUTFITS)
@@ -581,21 +599,7 @@ func _open_sprites() -> void:
 
 func _soldier_kit(id: String) -> void:
 	var p := _params.duplicate()
-	var heavy := id == "siege"
-	p.outfit = "vector" if heavy else "patrol"
-	p.armor = id
-	p.hat = "sentinel"
-	p.cape = "none"
-	p.gloves = "pulse"
-	p.footwear = "mag"
-	p.sleeve_length = 1.0
-	p.bottom_length = 1.0
-	p.top_color = Color("303c50") if heavy else Color("536753")
-	p.bottom_color = Color("242c38") if heavy else Color("303e38")
-	p.armor_color = Color("7894aa") if heavy else Color("657348")
-	p.hat_color = p.armor_color
-	p.glove_color = p.bottom_color
-	p.shoe_color = p.bottom_color
+	Looks.equip(p, id)
 	set_params(p)
 
 
@@ -1027,39 +1031,7 @@ func _reset() -> void:
 func _randomize() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
-	var fresh := CharacterParams.new()
-	fresh.body_style = _params.body_style
-	fresh.height = rng.randf_range(1.55, 1.95)
-	fresh.build = rng.randf_range(0.25, 0.85)
-	fresh.head_size = rng.randf_range(0.9, 1.12)
-	fresh.skin = Palettes.SKIN[rng.randi_range(0, Palettes.SKIN.size() - 1)]
-	fresh.hair_style = Palettes.HAIR_STYLES[rng.randi_range(0, Palettes.HAIR_STYLES.size() - 1)]
-	fresh.hair_color = Palettes.HAIR[rng.randi_range(0, Palettes.HAIR.size() - 1)]
-	for prop in CharacterParams.FACE_STYLES:
-		fresh.set(prop, CharacterParams.FACE_STYLES[prop].keys().pick_random())
-	for prop in CharacterParams.FACE_RANGES:
-		var limits: Vector2 = CharacterParams.FACE_RANGES[prop]
-		var step := 1.0 if prop.ends_with("_tilt") else 0.01
-		fresh.set(prop, snappedf(lerpf(limits.x, limits.y, rng.randf_range(0.18, 0.82)), step))
-	fresh.eye_color = Palettes.EYES[rng.randi_range(0, Palettes.EYES.size() - 1)]
-	var outfit: Array = Palettes.OUTFIT_PAIRS[rng.randi_range(0, Palettes.OUTFIT_PAIRS.size() - 1)]
-	fresh.top_color = outfit[0]
-	fresh.bottom_color = outfit[1]
-	fresh.sleeve_length = rng.randf_range(0.15, 1.0)
-	fresh.bottom_length = rng.randf_range(0.55, 1.0)
-	fresh.accessory = "glasses" if rng.randf() < 0.22 else "none"
-	fresh.hat = Wardrobe.HATS.keys().pick_random()
-	fresh.outfit = Wardrobe.OUTFITS.keys().pick_random()
-	fresh.cape = Wardrobe.CAPES.keys().pick_random() if rng.randf() < 0.56 else "none"
-	fresh.hat_color = fresh.top_color if rng.randf() < 0.5 else DYES.pick_random()
-	fresh.cape_color = DYES.pick_random()
-	fresh.footwear = Wardrobe.FOOTWEAR.keys().pick_random()
-	fresh.gloves = Wardrobe.GLOVES.keys().pick_random() if rng.randf() < 0.65 else "none"
-	fresh.facial_hair = Wardrobe.FACIAL_HAIR.keys().pick_random() if rng.randf() < 0.35 else "none"
-	fresh.shoe_color = LEATHERS.pick_random()
-	fresh.glove_color = fresh.shoe_color if rng.randf() < 0.7 else fresh.top_color
-	fresh.beard_color = fresh.hair_color
-	set_params(fresh)
+	set_params(Looks.generate(rng, _params.body_style))
 	_status_label.text = "Randomized"
 
 

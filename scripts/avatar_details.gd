@@ -59,15 +59,16 @@ func update_look(p: CharacterParams) -> void:
 	_panel.albedo_color = p.top_color.lightened(0.10)
 	_pants.albedo_color = p.bottom_color
 	_cuff.albedo_color = p.bottom_color.lightened(0.10)
-	_glasses.visible = p.accessory == "glasses"
+	var sealed := p.hat == "sentinel" or p.hat in CharacterParams.Wardrobe.ENEMY_KITS
+	_glasses.visible = p.accessory == "glasses" and not sealed
 	_hats.tint(p.hat_color)
 	_shoes.tint(p.shoe_color)
 	_gloves.tint(p.glove_color)
 	_beard.tint(p.beard_color)
 	if jaw_changed or _beard_mount.get_meta("style", "") != p.facial_hair:
 		_beard.build(_beard_mount, p.facial_hair, _face.jaw_point)
-	_hair_root.visible = p.hat != "sentinel"
-	_beard_mount.visible = p.hat != "sentinel"
+	_hair_root.visible = not sealed
+	_beard_mount.visible = not sealed
 	gear.tint(p.armor_color)
 	clothes.tint(p.top_color)
 	clothes.contrast.albedo_color = p.bottom_color

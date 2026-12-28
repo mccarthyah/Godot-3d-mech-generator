@@ -494,7 +494,9 @@ func _relief(shape: Dictionary,p: Vector3,n: Vector3,scale: float) -> float:
 	return 0.0
 
 func _height(uv: Vector2) -> float:
-	return height_map.get_pixel(int(fposmod(uv.x,1.0)*height_map.get_width()),int(fposmod(uv.y,1.0)*height_map.get_height())).r
+	var x := posmod(floori(uv.x * height_map.get_width()), height_map.get_width())
+	var y := posmod(floori(uv.y * height_map.get_height()), height_map.get_height())
+	return height_map.get_pixel(x, y).r
 
 func _make_rig() -> void:
 	rig = Skeleton3D.new()

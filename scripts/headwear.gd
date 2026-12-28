@@ -6,7 +6,9 @@ const CROWNS := ["royal", "sun", "ice", "laurel", "tiara"]
 
 func build(parent: Node3D, id: String) -> void:
 	reset(parent, id)
-	if id == "sentinel":
+	if id in Catalog.ENEMY_KITS:
+		_combat_helm(id)
+	elif id == "sentinel":
 		_sentinel()
 	elif id in HELMS:
 		_helmet(id)
@@ -260,3 +262,54 @@ func _everyday(id: String) -> void:
 			_band(0.56, 1.119, 0.127, leather)
 			_feather(Vector3(0.846, 0.619, 0.739), 1, red)
 			oval("Pin", gold, Vector3(0.846, 0.619, 0.739), Vector3.ONE * 0.104)
+
+
+func _combat_helm(id: String) -> void:
+	var optic := _metal(Catalog.ENEMY_KITS[id].light)
+	optic.emission_enabled = true
+	optic.emission = optic.albedo_color
+	var blocky := id in ["titan", "breacher"]
+	var w := 1.22 if blocky else 1.12
+	var bevel := 0.46 if blocky else 0.78
+	part("Shell", M.profile([Vector4(0.6, -0.99, 0.72, 0.17),
+		Vector4(0.96, -0.68, 1.07, 0.09), Vector4(w, -0.25, 1.18, 0),
+		Vector4(w, 0.53, 1.17, 0), Vector4(0.92, 0.96, 0.93, -0.035),
+		Vector4(0.52, 1.13, 0.71, -0.05), Vector4(0.01, 1.16, 0.01, 0)], 20, bevel), fabric)
+	var low := -0.54 if id == "runner" else -0.29
+	part("Visor", M.profile([Vector4(w, low, 1.22, 0.045),
+		Vector4(w + 0.04, low + 0.12, 1.26, 0.05), Vector4(w + 0.04, 0.29, 1.25, 0.045),
+		Vector4(w, 0.39, 1.18, 0.04)], 20, bevel), dark)
+	match id:
+		"runner":
+			for s: float in [-1, 1]:
+				sweep("Goggle", optic, [Vector3(0, -0.12, 1.34), Vector3(0.38*s, -0.11, 1.36),
+					Vector3(0.77*s, 0.08, 1.22), Vector3(1.04*s, 0.16, 0.85)],
+					Vector4(0.075, 0.107, 0.089, 0.015), 0.6)
+				box("TempleFin", shadow, Vector3(1.12*s, 0.19, -0.38), Vector3(0.15, 0.34, 1.22)).rotation.x = 0.38
+			bar("Aerial", dark, Vector3(1.08, 0.09, -0.11), Vector3(1.18, 1.17, -0.81), 0.044)
+		"trooper":
+			box("Sunshade", shadow, Vector3(0, 0.4, 1.13), Vector3(1.98, 0.19, 0.62))
+			for s: float in [-1, 1]:
+				box("Lens", optic, Vector3(0.39*s, 0.015, 1.28), Vector3(0.56, 0.17, 0.13)).rotation.y = s*0.21
+				oval("Filter", dark, Vector3(0.52*s, -0.53, 1.01), Vector3(0.28, 0.28, 0.23))
+				oval("FilterCap", silver, Vector3(0.52*s, -0.53, 1.2), Vector3(0.18, 0.18, 0.065))
+		"breacher":
+			box("BlastMask", shadow, Vector3(0, -0.36, 1.22), Vector3(1.56, 0.79, 0.35))
+			for i in range(-2, 3):
+				box("Respirator", dark, Vector3(i*0.25, -0.38, 1.41), Vector3(0.107, 0.41, 0.06))
+			box("Sight", optic, Vector3(0, 0.16, 1.32), Vector3(1.36, 0.105, 0.055))
+			box("Brow", fabric, Vector3(0, 0.54, 1.07), Vector3(2.17, 0.35, 0.55))
+		"warden":
+			for s: float in [-1, 1]:
+				box("Crest", fabric, Vector3(1.03*s, 0.54, -0.03), Vector3(0.24, 1.56, 0.51)).rotation.z = -0.26*s
+				box("Cheek", shadow, Vector3(s*0.61, -0.4, 1.1), Vector3(0.28, 0.9, 0.23)).rotation.z = -0.43*s
+			box("FaceGuard", dark, Vector3(0, 0.02, 1.21), Vector3(0.42, 1.45, 0.22))
+			oval("ThirdEye", optic, Vector3(0, 0.01, 1.35), Vector3(0.095, 0.53, 0.055))
+		"titan":
+			for s: float in [-1, 1]:
+				box("CheekGuard", shadow, Vector3(s*0.8, -0.46, 0.94), Vector3(0.59, 0.81, 0.68)).rotation.y = s*0.4
+				box("Temple", dark, Vector3(s*1.23, 0, -0.06), Vector3(0.29, 1.0, 0.85))
+			box("Brow", shadow, Vector3(0, 0.44, 1.17), Vector3(2.05, 0.29, 0.45))
+			oval("Cyclops", optic, Vector3(0, 0.018, 1.31), Vector3(0.24, 0.225, 0.107))
+			for i in 3:
+				box("Grille", dark, Vector3(0, -0.33-i*0.16, 1.18-i*0.025), Vector3(0.77, 0.077, 0.14))
