@@ -55,6 +55,12 @@ var history: Array[Dictionary] = []
 var future: Array[Dictionary] = []
 var last_snapshot: Dictionary = {}
 var restoring := false
+## Edits to one control within this window share an undo step.
+const MERGE_MS := 700
+var edit_key := ""
+var edit_time := 0
+var merge_key := ""
+var slot_buttons := {}
 
 
 func _ready() -> void:
@@ -158,22 +164,45 @@ func _schedule_refresh() -> void:
 		_refresh()
 
 
+## Records a change made with one control. The build no longer matches its seed.
+func _edit(key: String, value: Variant) -> void:
+	params.values[key] = value
+	params.values.seed = -1
+	seed_input.clear()
+	edit_key = key
+
+
 func _refresh() -> void:
 	rebuild_ticket += 1
-	if not restoring and not last_snapshot.is_empty() and last_snapshot != params.to_dict():
-		history.append(last_snapshot.duplicate(true))
-		if history.size() > 40:
-			history.pop_front()
+	var previous := last_snapshot
+	var current := params.to_dict()
+	var now := Time.get_ticks_msec()
+	if not restoring and not previous.is_empty() and previous != current:
+		if edit_key == "" or edit_key != merge_key or now - edit_time > MERGE_MS:
+			history.append(previous)
+			if history.size() > 40:
+				history.pop_front()
 		future.clear()
-	last_snapshot = params.to_dict().duplicate(true)
-	var converting := mech.motion == Mech.Conversion.CLIP
-	var clip := mech.base_motion
-	mech.rebuild(params.to_dict())
-	if converting:
+	merge_key = edit_key
+	edit_key = ""
+	edit_time = now
+	last_snapshot = current
+	if mech.player != null and Mech.same_build(previous, current):
+		mech.restyle(current)
+		_update_camera()
+		return
+	var clip := mech.motion
+	var base := mech.base_motion
+	var time := mech.player.current_animation_position if mech.player != null and mech.player.is_playing() else 0.0
+	mech.rebuild(current)
+	if clip == Mech.Conversion.CLIP:
 		mech.sample_export_pose(Mech.Conversion.CLIP, playhead)
 		_set_timeline(playhead)
 	else:
+		# Continue the clip from the same point instead of restarting it.
 		_play_clip(clip)
+		mech.base_motion = base
+		mech.player.seek(time, true)
 
 
 func _label(box: VBoxContainer, title: String) -> Label:
@@ -424,7 +453,7 @@ func _build_body(box: VBoxContainer) -> void:
 		controls[key] = slider
 		_bind_slider_value(slider, control_labels[key])
 		slider.value_changed.connect(func(value: float):
-			params.values[key] = value
+			_edit(key, value)
 			_schedule_refresh())
 
 
@@ -451,14 +480,10 @@ func _build_style(box: VBoxContainer) -> void:
 		box.add_child(option)
 		controls[key] = option
 		option.item_selected.connect(func(index: int):
-			params.values[key] = index
+			_edit(key, index)
+			_refresh()
 			if key in MechParams.VEHICLE_KEYS or key in MechParams.SHIP_KEYS:
-				params.values.seed = -1
-				seed_input.clear()
-				_refresh()
-				_scrub(0.0 if key in MechParams.VEHICLE_KEYS else Mech.Conversion.DURATION)
-			else:
-				_refresh())
+				_scrub(0.0 if key in MechParams.VEHICLE_KEYS else Mech.Conversion.DURATION))
 
 
 func _build_appearance(box: VBoxContainer) -> void:
@@ -488,11 +513,11 @@ func _build_appearance(box: VBoxContainer) -> void:
 			chips.add_child(chip)
 			chip.pressed.connect(func():
 				picker.color = shade
-				params.values[key] = shade
+				_edit(key, shade)
 				_refresh())
 		picker.color_changed.connect(func(value: Color):
-			params.values[key] = value
-			_refresh())
+			_edit(key, value)
+			_schedule_refresh())
 
 
 func _build_motion(box: VBoxContainer) -> void:
@@ -549,6 +574,7 @@ func _build_presets(box: VBoxContainer) -> void:
 	box.add_child(slot_grid)
 	for slot in MechParams.SLOTS:
 		var column := VBoxContainer.new()
+		column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		column.add_theme_constant_override("separation", 4)
 		slot_grid.add_child(column)
 		var title := Label.new()
@@ -562,6 +588,7 @@ func _build_presets(box: VBoxContainer) -> void:
 		column.add_child(save)
 		save.pressed.connect(func():
 			save.text = "Saved!" if params.save_slot(slot) else "Failed"
+			_update_slot(slot)
 			await get_tree().create_timer(0.9).timeout
 			save.text = "Save")
 		var load_btn := Button.new()
@@ -577,8 +604,17 @@ func _build_presets(box: VBoxContainer) -> void:
 		column.add_child(delete)
 		delete.pressed.connect(func():
 			params.delete_slot(slot)
+			_update_slot(slot)
 			save.text = "Save")
+		slot_buttons[slot] = [load_btn, delete]
+		_update_slot(slot)
 	_label(box, "Saved slots are stored under user://mech_presets/.")
+
+
+## Empty slots have nothing to load or delete.
+func _update_slot(slot: String) -> void:
+	for button: Button in slot_buttons[slot]:
+		button.disabled = not MechParams.exists(slot)
 
 
 func _build_export(box: VBoxContainer) -> void:
@@ -612,6 +648,14 @@ func _choose_export_path() -> void:
 
 
 func _choose_model_path() -> void:
+	if OS.has_feature("web"):
+		# Browsers have no save dialog here. Build in user://, then download.
+		var temp := "user://mech.glb"
+		var error := _export_model(temp)
+		if error == OK:
+			JavaScriptBridge.download_buffer(FileAccess.get_file_as_bytes(temp), "mech.glb", "model/gltf-binary")
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(temp))
+		return
 	var dialog := FileDialog.new()
 	dialog.file_mode = FileDialog.FILE_MODE_SAVE_FILE
 	dialog.access = FileDialog.ACCESS_FILESYSTEM
@@ -621,10 +665,16 @@ func _choose_model_path() -> void:
 	_size_menu(dialog, ui_scale)
 	dialog.file_selected.connect(func(path: String):
 		dialog.queue_free()
-		var clips: Array[String] = Mech.CLIPS.duplicate()
-		export_status.text = "Model: " + error_string(exporter.export_model(params.to_dict().duplicate(), path, clips)))
+		_export_model(path))
 	dialog.canceled.connect(dialog.queue_free)
 	dialog.popup_centered_ratio(0.7)
+
+
+## The save dialog has already confirmed replacing an existing file.
+func _export_model(path: String) -> Error:
+	var error: Error = exporter.export_model(params.to_dict(), path, Mech.CLIPS.duplicate(), 24, true)
+	export_status.text = "Saved " + path.get_file() if error == OK else "Export failed. " + error_string(error)
+	return error
 
 
 func _replay_seed() -> void:
@@ -648,6 +698,7 @@ func _restore_history(redo: bool) -> void:
 		return
 	target.append(params.to_dict().duplicate(true))
 	params.values = source.pop_back()
+	edit_key = ""
 	restoring = true
 	_sync_controls()
 	restoring = false

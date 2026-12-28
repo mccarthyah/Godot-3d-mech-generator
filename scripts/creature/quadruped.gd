@@ -1305,7 +1305,9 @@ func _paint_mesh(item: MeshInstance3D) -> void:
 			var base := original[i] if original.size() == vertices.size() and mat.vertex_color_use_as_albedo else mat.albedo_color
 			colors.append(base.lerp(tint, clampf(mask * _setting("paint_strength"), 0.0, 1.0)))
 		arrays[Mesh.ARRAY_COLOR] = colors
-		result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, source.surface_get_format(index) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)
+		# Primitive meshes have no surface format to query, and no bone weights.
+		var flags: int = source.surface_get_format(index) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS if source is ArrayMesh else 0
+		result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, flags)
 		mat.albedo_color = Color.WHITE
 		mat.vertex_color_use_as_albedo = true
 		result.surface_set_material(index, mat)

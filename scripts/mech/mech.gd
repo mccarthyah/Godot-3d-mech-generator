@@ -10,6 +10,7 @@ extends Node3D
 ## exporter and the GLB exporter all sample the same clips.
 
 const MechMaterials = preload("res://scripts/mech/mech_materials.gd")
+const MechParams := preload("res://scripts/mech/mech_params.gd")
 const Equipment := preload("res://scripts/mech/mech_equipment.gd")
 const Chassis := preload("res://scripts/mech/mech_chassis.gd")
 const Conversion := preload("res://scripts/mech/mech_transform.gd")
@@ -58,7 +59,15 @@ const OPTIONAL_GROUPS := {
 	"bolts": ["chest bolt", "side bolt", "thigh bolt", "knee bolt", "shoulder bolt"],
 }
 
+## Settings that change no geometry: scale and paint can be edited in place.
+const FINISH_KEYS := ["height", "bulk", "seed"] + MechParams.COLOUR_ROLES
+
 signal returned_to_base(clip: String)
+
+var _paints := {}
+## Baked clips for the current design. Armour size and finish never affect them.
+var _clips: AnimationLibrary
+var _clips_key := {}
 
 var skeleton: Skeleton3D
 var player: AnimationPlayer
@@ -71,10 +80,6 @@ var playback_speed := 1.0:
 			player.speed_scale = value
 
 
-func _ready() -> void:
-	pass
-
-
 # === Build =================================================================
 
 func rebuild(p: Dictionary) -> void:
@@ -84,9 +89,7 @@ func rebuild(p: Dictionary) -> void:
 	skeleton = null
 	player = null
 
-	var height := float(p.get("height", 1.0))
-	var bulk := float(p.get("bulk", 1.0))
-	scale = Vector3(KIT_SCALE * bulk, KIT_SCALE * height, KIT_SCALE * bulk)
+	_apply_scale(p)
 
 	var root := KIT.instantiate() as Node3D
 	add_child(root)
@@ -109,6 +112,7 @@ func rebuild(p: Dictionary) -> void:
 			cache[role] = _material_for(role, p)
 		item.material_override = cache[role]
 		item.visible = _is_visible(item.name, p)
+	_paints = cache
 	if skeleton == null or player == null:
 		push_error("Mech kit requires a skeleton and animation player")
 		return
@@ -118,16 +122,50 @@ func rebuild(p: Dictionary) -> void:
 	chassis.build(skeleton, kit, root.find_children("*", "MeshInstance3D", true, false), p)
 	var conversion := Conversion.new()
 	conversion.build(chassis, p)
-	_build_clip_library(player, chassis, bool(p.get("gun", 1)))
-	conversion.bake(player)
-	for clip in CLIP_LENGTHS:
-		if player.has_animation(clip):
-			var anim := player.get_animation(clip)
-			anim.loop_mode = Animation.LOOP_LINEAR if clip in LOOP_CLIPS else Animation.LOOP_NONE
+	var design := p.duplicate()
+	for key in FINISH_KEYS + ["armor_scale"]:
+		design.erase(key)
+	if _clips != null and design == _clips_key:
+		for name in player.get_animation_library_list():
+			player.remove_animation_library(name)
+		player.add_animation_library("", _clips)
+	else:
+		_build_clip_library(player, chassis, bool(p.get("gun", 1)))
+		conversion.bake(player)
+		for clip in CLIP_LENGTHS:
+			if player.has_animation(clip):
+				var anim := player.get_animation(clip)
+				anim.loop_mode = Animation.LOOP_LINEAR if clip in LOOP_CLIPS else Animation.LOOP_NONE
+		_clips = player.get_animation_library("")
+		_clips_key = design
 
 	motion = "Idle"
 	base_motion = "Idle"
 	play_motion("Idle")
+
+
+## True when two parameter sets differ only in scale or paint.
+static func same_build(a: Dictionary, b: Dictionary) -> bool:
+	for key in b:
+		if key not in FINISH_KEYS and a.get(key) != b[key]:
+			return false
+	return a.size() == b.size()
+
+
+## Applies scale and paint to the current build without interrupting its motion.
+func restyle(p: Dictionary) -> void:
+	_apply_scale(p)
+	for role in _paints:
+		var fresh := _material_for(role, p) as StandardMaterial3D
+		var paint: StandardMaterial3D = _paints[role]
+		paint.albedo_color = fresh.albedo_color
+		paint.emission = fresh.emission
+
+
+func _apply_scale(p: Dictionary) -> void:
+	var height := float(p.get("height", 1.0))
+	var bulk := float(p.get("bulk", 1.0))
+	scale = Vector3(KIT_SCALE * bulk, KIT_SCALE * height, KIT_SCALE * bulk)
 
 
 ## Paint role of a part, from its reference material (name first, colour second).

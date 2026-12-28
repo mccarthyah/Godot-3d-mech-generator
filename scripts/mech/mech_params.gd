@@ -163,12 +163,18 @@ func reset() -> void:
 
 ## Build a fully-populated copy from a partial dictionary, filling any missing
 ## keys with defaults so older saves and cross-version presets stay valid.
+## Unknown keys and unusable values are dropped; numbers are kept in range.
 func from_dict(data: Dictionary) -> void:
 	values = DEFAULTS.duplicate(true)
 	for key in data:
 		var value = data[key]
-		if key in COLOUR_ROLES and value is Array and value.size() == 4:
-			values[key] = Color(value[0], value[1], value[2], value[3])
+		if not DEFAULTS.has(key):
+			continue
+		if key in COLOUR_ROLES and value is Color:
+			values[key] = value
+		elif key in COLOUR_ROLES and value is Array:
+			if value.size() == 4 and value.all(_is_number):
+				values[key] = Color(value[0], value[1], value[2], value[3])
 		elif key in COLOUR_ROLES and value is String:
 			# Earlier slots stored Godot's "(r, g, b, a)" colour strings.
 			if value.begins_with("("):
@@ -177,8 +183,18 @@ func from_dict(data: Dictionary) -> void:
 					values[key] = Color(rgba[0], rgba[1], rgba[2], rgba[3])
 			else:
 				values[key] = Color.from_string(value, DEFAULTS[key])
-		else:
-			values[key] = value
+		elif not _is_number(value):
+			continue
+		elif RANGES.has(key):
+			values[key] = clampf(value, RANGES[key][0], RANGES[key][1])
+		elif STYLE_OPTIONS.has(key):
+			values[key] = clampi(int(value), 0, STYLE_OPTIONS[key].size() - 1)
+		elif key == "seed":
+			values[key] = maxi(int(value), -1)
+
+
+static func _is_number(value: Variant) -> bool:
+	return (value is int or value is float) and is_finite(value)
 
 
 func to_dict() -> Dictionary:

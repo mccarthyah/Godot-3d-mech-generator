@@ -263,8 +263,9 @@ static func scene_text(clip: String, anchor: Vector2i) -> String:
 
 ## Static neutral-pose GLB by default; procedural clips are baked as glTF
 ## animation tracks so the mech animates in any standard glTF viewer.
-func export_model(values: Dictionary, path: String, clips: Array = [], fps: int = 24) -> Error:
-	if FileAccess.file_exists(path):
+## An existing file is only replaced when [param overwrite] is set.
+func export_model(values: Dictionary, path: String, clips: Array = [], fps: int = 24, overwrite := false) -> Error:
+	if FileAccess.file_exists(path) and not overwrite:
 		return ERR_ALREADY_EXISTS
 	var model := Builder.new()
 	add_child(model)

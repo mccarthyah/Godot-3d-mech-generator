@@ -45,11 +45,29 @@ jobs:
           cp -r "$RUNNER_TEMP/godot/tpz/templates/." "$TEMPLATE_DIR/"
           ls "$TEMPLATE_DIR" | grep web_nothreads_release
 
+      - name: Import project
+        run: '"$RUNNER_TEMP/godot/godot" --headless --path . --import'
+
+      # GDScript errors do not change Godot's exit code, so check the logs too.
+      - name: Run headless tests
+        run: |
+          set -uo pipefail
+          run_test() {
+            log="$RUNNER_TEMP/$(basename "$1").log"
+            if timeout 600 "$RUNNER_TEMP/godot/godot" --headless --path . --script "res://$1" > "$log" 2>&1 \
+              && ! grep -q "SCRIPT ERROR\|Parse Error\|Compile Error" "$log"; then
+              echo "PASS $1"
+            else
+              echo "FAIL $1"; tail -n 60 "$log"; return 1
+            fi
+          }
+          export -f run_test
+          printf '%s\n' tests/*_test.gd | xargs -P 4 -I{} bash -c 'run_test {}'
+
       - name: Export Web (threadless, static-host friendly)
         run: |
           set -euo pipefail
           mkdir -p build/web
-          "$RUNNER_TEMP/godot/godot" --headless --path . --import
           "$RUNNER_TEMP/godot/godot" --headless --path . --export-release "Web" build/web/index.html
 
       - name: Smoke-run main scene (fail on script errors)

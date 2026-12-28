@@ -82,6 +82,9 @@ func _run() -> void:
 	_check_form_rolls()
 	await _check_form_geometry(mech)
 	_check_controls()
+	_check_saves()
+	_check_restyle(mech)
+	await _check_editing()
 	mech.free()
 
 	var exporter := Exporter.new()
@@ -93,6 +96,8 @@ func _run() -> void:
 	p.values.engines = 2
 	var path := "user://" + slot + ".glb"
 	_check(exporter.export_model(p.to_dict(), path, Builder.CLIPS) == OK, "GLB export")
+	_check(exporter.export_model(p.to_dict(), path, ["Idle"]) == ERR_ALREADY_EXISTS, "Export replaced a file")
+	_check(exporter.export_model(p.to_dict(), path, Builder.CLIPS, 24, true) == OK, "GLB overwrite")
 	var state := GLTFState.new()
 	_check(GLTFDocument.new().append_from_file(path, state) == OK, "GLB read")
 	_check(state.json.get("animations", []).size() == Builder.CLIPS.size(), "GLB clips")
@@ -113,6 +118,98 @@ func _run() -> void:
 	exporter.free()
 	print("Mech generation checks: %d failures" % failures)
 	quit(int(failures > 0))
+
+
+## Hand-edited or damaged slots must still produce a buildable design.
+func _check_saves() -> void:
+	var p := Params.new()
+	p.from_dict({"chassis": 99.0, "gun": -4, "wings": "wide", "height": "tall", "bulk": 50,
+		"armor_scale": NAN, "blue": ["a", 0, 0, 1], "yellow": Color.RED, "white": 7, "seed": 12.0, "junk": 1})
+	var v := p.values
+	_check(v.chassis == Params.STYLE_OPTIONS.chassis.size() - 1 and v.gun == 0 and v.wings == 0, "Style bounds")
+	_check(v.height == 1.0 and v.bulk == Params.RANGES.bulk[1] and v.armor_scale == 1.0, "Slider bounds")
+	_check(v.blue == Params.DEFAULTS.blue and v.white == Params.DEFAULTS.white and v.yellow == Color.RED, "Colour types")
+	_check(v.seed == 12 and v.size() == Params.DEFAULTS.size(), "Unknown keys")
+
+
+## The quick paths must look the same as building from scratch.
+func _check_restyle(mech: Builder) -> void:
+	for visor in 2:
+		var before := Params.new()
+		before.values.visor = visor
+		var after := Params.new()
+		after.randomize_look(4)
+		for key in Params.DEFAULTS:
+			if key not in Builder.FINISH_KEYS:
+				after.values[key] = before.values[key]
+		_check(Builder.same_build(before.values, after.values), "Finish change needs no rebuild")
+		mech.rebuild(before.values)
+		mech.restyle(after.values)
+		_check_same(mech, after.values)
+	var p := Params.new()
+	p.values.chassis = 2
+	mech.rebuild(p.values)
+	p.values.armor_scale = 1.3
+	_check(not Builder.same_build(Params.DEFAULTS, p.values), "Armour changes geometry")
+	mech.rebuild(p.values)
+	_check_same(mech, p.values)
+	p.values.gun = 0
+	mech.rebuild(p.values)
+	_check_same(mech, p.values)
+
+
+func _check_same(mech: Builder, values: Dictionary) -> void:
+	var fresh := Builder.new()
+	root.add_child(fresh)
+	fresh.rebuild(values)
+	_check(mech.scale.is_equal_approx(fresh.scale), "Scale differs from a fresh build")
+	var a := mech.find_children("*", "MeshInstance3D", true, false)
+	var b := fresh.find_children("*", "MeshInstance3D", true, false)
+	_check(a.size() == b.size(), "Part count")
+	for i in mini(a.size(), b.size()):
+		var x: StandardMaterial3D = a[i].material_override
+		var y: StandardMaterial3D = b[i].material_override
+		_check(x.albedo_color == y.albedo_color and x.emission_enabled == y.emission_enabled, "Paint " + a[i].name)
+		_check(not y.emission_enabled or x.emission == y.emission, "Glow " + a[i].name)
+		_check(a[i].get_aabb().is_equal_approx(b[i].get_aabb()), "Shape " + a[i].name)
+	for clip in ["Walk", "Shoot", Builder.Conversion.CLIP]:
+		mech.sample_export_pose(clip, 0.7)
+		fresh.sample_export_pose(clip, 0.7)
+		for bone in fresh.skeleton.get_bone_count():
+			_check(mech.skeleton.get_bone_global_pose(bone).is_equal_approx(fresh.skeleton.get_bone_global_pose(bone)), "Pose " + clip)
+	fresh.free()
+
+
+func _check_editing() -> void:
+	var studio = load("res://scenes/mech_studio.tscn").instantiate()
+	root.add_child(studio)
+	studio.params.randomize_look(5)
+	studio._sync_controls()
+	var original: Dictionary = studio.params.to_dict()
+	var steps: int = studio.history.size()
+	studio._play_clip("Walk")
+	studio.mech.player.seek(0.5, true)
+	var body: Skeleton3D = studio.mech.skeleton
+	for i in 8:
+		studio.controls.height.value = 0.9 + i * 0.02
+		studio._refresh()
+	_check(studio.history.size() == steps + 1, "One drag is one undo step")
+	_check(studio.mech.skeleton == body, "Height drag rebuilt the mech")
+	_check(studio.params.values.seed == -1 and studio.seed_input.text == "", "Stale seed")
+	studio.controls.bulk.value = 1.3
+	studio._refresh()
+	_check(studio.history.size() == steps + 2, "Each control has its own undo step")
+	studio.controls.armor_scale.value = 0.85
+	studio._refresh()
+	_check(studio.mech.skeleton != body and studio.mech.motion == "Walk", "Armour rebuild keeps the clip")
+	_check(absf(studio.mech.player.current_animation_position - 0.5) < 0.01, "Rebuild restarted the clip")
+	for i in 3:
+		studio._restore_history(false)
+	_check(studio.params.values == original and studio.seed_input.text == "5", "Undo restores the seeded build")
+	studio._restore_history(true)
+	_check(studio.params.values.height == studio.controls.height.value and studio.params.values.seed == -1, "Redo")
+	await process_frame
+	studio.free()
 
 
 func _check_form_rolls() -> void:

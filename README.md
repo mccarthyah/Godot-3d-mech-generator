@@ -1,9 +1,44 @@
-# Godot 3D Character Creator
+# Godot Mech Generator
 
-A self-contained 3D character creator built with **Godot 4.7.2**. The avatar is
-assembled entirely from procedural meshes at runtime - there are no imported
-models, textures or audio files in this repository, so the project opens and
-runs with a clean checkout.
+A mech creator built with **Godot 4.7.2**. It restyles a rigged base model
+(`assets/mech/industrial_mech_rigged.glb`) with generated chassis, armour and
+equipment. Every mech also folds into a vehicle and a spaceship.
+
+## Mech Studio
+
+Press **Play** to open `res://scenes/mech_studio.tscn`.
+
+| Tab | What it does |
+| --- | --- |
+| Body | Randomize or replay a build seed, reroll the vehicle or spaceship, set proportions |
+| Style | Choose the chassis (biped, reverse joint, quad, hex, tracks), head, weapons, vehicle and ship parts |
+| Appearance | Set the paint colours |
+| Motion | Play a clip and set its speed |
+| Presets | Apply a named design, or use save slots A-C |
+| Export | Save directional 2D sprite sheets (ZIP) or an animated 3D model (GLB) |
+
+**Vehicle**, **Mech** and **Spaceship** move between forms, and the timeline
+scrubs through the whole transformation. Drag the viewport to orbit and use the
+wheel to zoom.
+
+A seed reproduces a randomized build exactly. Editing a build by hand clears its
+seed, so keep edited builds in a save slot.
+
+The code is in `scripts/mech/`: `mech_params.gd` holds the settings,
+`mech.gd` builds the model, `mech_chassis.gd` handles legs and gaits,
+`mech_equipment.gd` the parts and `mech_transform.gd` the form changes.
+
+```bash
+godot --headless --path . --script res://tests/mech_generation_test.gd
+```
+
+## Character creator
+
+The project also contains the character creator it grew from, in
+`res://scenes/main.tscn`, and a creature creator in
+`res://scenes/creature_studio.tscn`. The rest of this document covers the
+character creator. Its avatar is assembled entirely from procedural meshes at
+runtime.
 
 ![Character creator preview](docs/character-creator.png)
 
@@ -11,18 +46,19 @@ runs with a clean checkout.
 
 1. Install Godot 4.7.2 (stable) from <https://godotengine.org>.
 2. Open this folder as a project (or import `project.godot`).
-3. Press **F5** / **Play**. `res://scenes/main.tscn` is the entry point.
+3. Open `res://scenes/main.tscn` and press **F6** (Run Current Scene). **F5**
+   starts Mech Studio.
 
 The editor viewport, the game window and a headless export all work the same
 way; nothing depends on editor-only features.
 
 ## Web demo
 
-A browser build is published to GitHub Pages:
+A browser build of Mech Studio is published to GitHub Pages:
 
-<https://mccarthyah.github.io/godot-3d-character-creator/>
+<https://mccarthyah.github.io/Godot-3d-mech-generator/>
 
-`.github/workflows/web.yml` downloads Godot 4.7, exports the `Web` preset from
+`.github/workflows/mech-web.yml` downloads Godot 4.8, runs the tests, exports the `Web` preset from
 `export_presets.cfg` and publishes `build/web` with `actions/deploy-pages`.
 The site rebuilds on every push to this branch; the workflow can also be run
 manually from the Actions tab.
