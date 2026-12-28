@@ -67,13 +67,17 @@ func _run() -> void:
 		if design.sensor == 1:
 			_check_binding(mech, "Mast", "Head")
 		if design.missiles == 2:
-			_check_binding(mech, "Rack strut", "Chest")
+			_check_binding(mech, "Rack strut", "BatteryL")
+			_check_binding(mech, "missile pod1", "BatteryR")
 		await process_frame
 	mech.rebuild({"shoulder_armor": 0, "flank_plates": 0, "knee_plates": 0, "bolts": 1})
 	for group in ["shoulder bolt*", "side bolt*", "knee bolt*"]:
 		for bolt in mech.find_children(group, "MeshInstance3D", true, false):
 			_check(not bolt.visible, "Floating bolt")
 	await _check_gaits(mech)
+	await _check_hands(mech)
+	await _check_conversion(mech)
+	_check_controls()
 	mech.free()
 
 	var exporter := Exporter.new()
@@ -85,11 +89,113 @@ func _run() -> void:
 	_check(GLTFDocument.new().append_from_file(path, state) == OK, "GLB read")
 	_check(state.json.get("animations", []).size() == Builder.CLIPS.size(), "GLB clips")
 	_check(state.json.has("skins"), "Missing skin")
-	_check(state.json.skins[0].joints.size() == 34, "Hex walker joints missing")
+	var nodes := {}
+	for joint in state.json.skins[0].joints:
+		nodes[state.json.nodes[joint].name] = joint
+	for name in ["Pad5", "WingL", "WingR", "FrontL", "RearR", "Nose"]:
+		_check(nodes.has(name), "GLB missing " + name)
+	var deployed := false
+	for clip in state.json.animations:
+		if clip.name == Builder.Conversion.CLIP:
+			for channel in clip.channels:
+				if channel.target.node == nodes.WingL and channel.target.path == "rotation":
+					deployed = true
+	_check(deployed, "Missing GLB wing deployment")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	exporter.free()
 	print("Mech generation checks: %d failures" % failures)
 	quit(int(failures > 0))
+
+
+func _check_conversion(mech: Builder) -> void:
+	var clip := Builder.Conversion.CLIP
+	for style in Params.STYLE_OPTIONS.chassis.size():
+		mech.rebuild({"chassis": style, "gun": style % 3, "missiles": style % 3})
+		var rig := mech.skeleton
+		var wheel := rig.find_bone("FrontR")
+		var nose := rig.find_bone("Nose")
+		mech.sample_export_pose("Idle", 0.0)
+		var upright: Array[Transform3D] = []
+		for bone in rig.get_bone_count():
+			upright.append(rig.get_bone_global_pose(bone))
+		var link := rig.find_bone("LinkFrontR")
+		var hub := rig.get_bone_global_rest(wheel).origin
+		var tip := rig.get_bone_global_rest(link).affine_inverse() * hub
+		for i in 61:
+			mech.sample_export_pose(clip, i / 10.0)
+			var mount := rig.get_bone_global_pose(link) * tip
+			_check(mount.distance_to(rig.get_bone_global_pose(wheel).origin) < 0.002, "Disconnected wheel")
+		mech.sample_export_pose(clip, 0)
+		_check(is_equal_approx(rig.get_bone_global_pose(wheel).origin.y, 0.62), "Road wheel contact")
+		mech.sample_export_pose(clip, Builder.Conversion.DURATION)
+		_check(rig.get_bone_global_pose(nose).origin.z > 1.5, "Prow did not deploy")
+		_check(rig.get_bone_global_pose(wheel).origin.y > 1.5, "Wheel did not retract")
+		for mode in [clip, "Idle"]:
+			mech.sample_export_pose(clip, Builder.Conversion.DURATION)
+			mech.sample_export_pose(mode, Builder.Conversion.DURATION / 2 if mode == clip else 0.0)
+			for bone in rig.get_bone_count():
+				var pose := rig.get_bone_global_pose(bone)
+				_check(pose.is_equal_approx(upright[bone]), "Mech reset %s %s %s" % [style, mode, rig.get_bone_name(bone)])
+		await process_frame
+
+
+func _check_controls() -> void:
+	var studio = load("res://scenes/mech_studio.tscn").instantiate()
+	root.add_child(studio)
+	studio.sequence.pressed.emit()
+	_check(studio.playhead == 0, "Sequence starts on the road")
+	studio._process(3)
+	_check(studio.playhead == 3, "Sequence passes through mech")
+	studio.sequence.pressed.emit()
+	studio._process(1)
+	_check(studio.playhead == 3, "Pause")
+	studio.sequence.pressed.emit()
+	studio._process(3)
+	_check(studio.playhead == 6 and not studio.travelling, "Hold spaceship")
+	studio.form_buttons[0].pressed.emit()
+	studio._process(6)
+	_check(studio.playhead == 0, "Reverse to vehicle")
+	studio.timeline.value = 4.5
+	studio._refresh()
+	_check(studio.playhead == 4.5 and studio.mech.motion == Builder.Conversion.CLIP, "Scrub after rebuild")
+	studio.form_buttons[1].pressed.emit()
+	studio._process(2)
+	_check(studio.mech.motion == "Idle", "Mech button returns to idle")
+	studio.free()
+
+
+## The model's left hand uses HandR. The copied meshes retain their
+## original "Left " prefix on HandL for compatibility with earlier exports.
+func _check_hands(mech: Builder) -> void:
+	for style in Params.STYLE_OPTIONS.chassis.size():
+		mech.rebuild({"chassis": style, "gun": 0, "height": 1.22, "bulk": 0.75})
+		var rig := mech.skeleton
+		for side in ["R", "L"]:
+			var prefix := "" if side == "R" else "Left "
+			var wrist := rig.find_bone("Hand" + side)
+			var elbow := rig.find_bone("Elbow" + side)
+			var inward := Vector3.LEFT if side == "R" else Vector3.RIGHT
+			var palm := mech.find_child(prefix + "hand palm", true, false) as MeshInstance3D
+			var thumb := mech.find_child(prefix + "thumb", true, false) as MeshInstance3D
+			var tip := mech.find_child(prefix + "finger tip0", true, false) as MeshInstance3D
+			for part in [palm, thumb, tip]:
+				_check_binding(mech, part.name, "Hand" + side)
+			var center := palm.get_aabb().get_center()
+			var grip := tip.get_aabb().get_center() - center
+			var thumb_offset := thumb.get_aabb().get_center() - center
+			var palm_offset := center - rig.get_bone_global_rest(wrist).origin
+			_check(palm_offset.normalized().dot(Vector3.DOWN) > 0.99, "Palm off wrist axis")
+			_check(grip.dot(inward) > 0.15, "Fingers curl outward")
+			for clip in Builder.CLIPS:
+				if clip == Builder.Conversion.CLIP:
+					continue # The arms fold into the body during conversion.
+				for i in 31:
+					mech.sample_export_pose(clip, mech.export_duration(clip) * i / 30.0)
+					var hand := rig.get_bone_global_pose(wrist).basis
+					var arm := rig.get_bone_global_pose(elbow).basis
+					_check(hand.is_equal_approx(arm), "%s wrist broke from cuff in %s" % [side, clip])
+					_check((hand * thumb_offset).y > 0, "%s thumb down in %s at %d" % [side, clip, i])
+		await process_frame
 
 
 func _check_gaits(mech: Builder) -> void:

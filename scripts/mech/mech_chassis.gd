@@ -18,6 +18,10 @@ func build(skeleton: Skeleton3D, equipment: Kit, items: Array, p: Dictionary) ->
 	rig = skeleton
 	kit = equipment
 	style = int(p.get("chassis", 0))
+	# Each transforming rig extends its own skin with folding hardware.
+	var skin := kit.panel.skin.duplicate() as Skin
+	for item: MeshInstance3D in items:
+		item.skin = skin
 	if style == Type.STANDARD:
 		for side in ["L", "R"]:
 			var chain := ["Hip" + side, "Knee" + side, "Foot" + side]
@@ -27,14 +31,11 @@ func build(skeleton: Skeleton3D, equipment: Kit, items: Array, p: Dictionary) ->
 			legs.append({"bones": chain, "joints": joints, "phase": 0.0 if side == "L" else 0.5})
 		return
 
-	# Never add binds to the shared imported skin.
-	var skin := kit.panel.skin.duplicate() as Skin
 	for item: MeshInstance3D in items:
 		var bind: int = item.mesh.surface_get_arrays(0)[Mesh.ARRAY_BONES][0]
 		var bone := String(item.skin.get_bind_name(bind))
 		if bone.begins_with("Hip") or bone.begins_with("Knee") or bone.begins_with("Foot"):
 			item.visible = false
-		item.skin = skin
 	if style == Type.TRACKS:
 		_tracks()
 		return
@@ -232,10 +233,25 @@ func stage_shoot(anim: Animation) -> void:
 		_guard(anim)
 
 
-func aim(anim: Animation, barrel := true) -> void:
+## Give hanging arms a relaxed bend. Keep each free hand rigidly aligned
+## with its cuff, including during the raise, sweep and reload.
+func pose_free_arm(anim: Animation, side: String) -> void:
+	if style >= Type.QUAD:
+		return
+	var shoulder := anim.find_track(NodePath(PATH + "Shoulder" + side), Animation.TYPE_ROTATION_3D)
+	var elbow := anim.find_track(NodePath(PATH + "Elbow" + side), Animation.TYPE_ROTATION_3D)
+	for key in anim.track_get_key_count(elbow):
+		var time := anim.track_get_key_time(elbow, key)
+		var upper := anim.rotation_track_interpolate(shoulder, time)
+		var q: Quaternion = anim.track_get_key_value(elbow, key)
+		var lift := (upper * q * Vector3.DOWN).z
+		var bend := 0.38 * (1.0 - smoothstep(0.1, 0.85, lift))
+		anim.track_set_key_value(elbow, key, q * Quaternion(Vector3.RIGHT, -bend))
+
+
+func aim(anim: Animation) -> void:
 	# Cancel the entire chain's lateral rotation, including torso twist
 	# in Walk and Shoot. Only pitch down while the weapon is lowered.
-	# Without a barrel the hand keeps its rest orientation, so fingers stay down.
 	if style < Type.QUAD:
 		# Keep a slight elbow bend so the cuff and barrel form one line.
 		var elbow := anim.find_track(NodePath(PATH + "ElbowL"), Animation.TYPE_ROTATION_3D)
@@ -265,9 +281,6 @@ func aim(anim: Animation, barrel := true) -> void:
 		var parent := Quaternion.IDENTITY
 		for track in chain:
 			parent *= anim.rotation_track_interpolate(track, time)
-		if not barrel:
-			anim.rotation_track_insert_key(wrist, time, parent.inverse())
-			continue
 		var raised := (parent * Vector3.DOWN).z
 		var pitch := acos(clampf(raised, 0.38, 1.0)) * (1.0 - smoothstep(0.82, 0.97, raised))
 		anim.rotation_track_insert_key(wrist, time, parent.inverse() * Quaternion(Vector3.RIGHT, pitch))

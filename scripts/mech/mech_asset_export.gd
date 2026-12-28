@@ -165,22 +165,30 @@ func _setup(values: Dictionary, clips: Array, pixels: int, pitch: int, anchor: V
 	_view.add_child(probe)
 	probe.set_process(false)
 	probe.rebuild(values)
+	# Rigid parts store vertices in bind space. Follow the bone poses here
+	# so the deployed wings and nose fit even though the nodes never move.
+	var rig := probe.skeleton
+	var boxes := {}
+	for item: MeshInstance3D in rig.find_children("*", "MeshInstance3D", true, false):
+		if not item.visible:
+			continue
+		var bind: int = item.mesh.surface_get_arrays(0)[Mesh.ARRAY_BONES][0]
+		var joint := rig.find_bone(item.skin.get_bind_name(bind))
+		var local_box := item.skin.get_bind_pose(bind) * item.get_aabb()
+		boxes[joint] = boxes[joint].merge(local_box) if boxes.has(joint) else local_box
 	var bounds := AABB()
 	var first := true
 	for clip: String in clips:
 		for i in range(33):
 			probe.sample_export_pose(clip, probe.export_duration(clip) * i / 32.0)
-			for child in probe.find_children("*", "MeshInstance3D", true, false):
-				var item := child as MeshInstance3D
-				if item.mesh == null or not item.is_visible_in_tree():
-					continue
-				var box: AABB = item.global_transform * (item.custom_aabb if item.custom_aabb.size.length_squared() > 0.0 else item.get_aabb())
+			for joint in boxes:
+				var box: AABB = (rig.global_transform * rig.get_bone_global_pose(joint)) * boxes[joint]
 				bounds = box if first else bounds.merge(box)
 				first = false
 		await get_tree().process_frame
 	probe.free()
 	var center := bounds.get_center()
-	var span := maxf(1.0, bounds.size.length() * 1.18)
+	var span := maxf(1.0, bounds.size.length() * 1.04)
 	var camera := Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.size = span * grid.y

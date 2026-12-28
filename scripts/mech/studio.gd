@@ -39,6 +39,14 @@ var is_portrait := false
 var layer_root: CanvasLayer
 var nav_grid: GridContainer
 var swatch_grids: Array[GridContainer] = []
+const MIDPOINT := Mech.Conversion.DURATION * 0.5
+var form_buttons: Array[Button] = []
+var timeline := HSlider.new()
+var sequence := Button.new()
+var travelling := false
+var paused_sequence := false
+var destination := MIDPOINT
+var playhead := MIDPOINT
 var animations: OptionButton
 var ui_scale := 1.0
 var export_status: Label
@@ -100,20 +108,25 @@ func _update_camera() -> void:
 	var center := 0.9
 	if int(params.values.chassis) >= 2:
 		center = 0.78
+	var road := smoothstep(0.0, MIDPOINT, MIDPOINT - playhead)
+	var flight := smoothstep(0.0, MIDPOINT, playhead - MIDPOINT)
+	center = lerpf(center, 0.42, road)
+	var angle := clampf(pitch + 0.23 * road + 0.41 * flight, -0.1, 1.42)
+	var range_to_model := distance + flight * (0.48 + maxf(0, params.values.bulk - 1.0) * 4.7)
 	var target := Vector3(0, center * params.values.height, 0)
-	camera.position = target + Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch)) * distance
+	camera.position = target + Vector3(sin(yaw) * cos(angle), sin(angle), cos(yaw) * cos(angle)) * range_to_model
 	camera.look_at(target)
 	if studio_panel == null or not studio_panel.visible:
 		camera.h_offset = 0.0
 		camera.v_offset = 0.0
 	elif is_portrait:
-		var half_h := distance * tan(deg_to_rad(camera.fov * 0.5))
+		var half_h := range_to_model * tan(deg_to_rad(camera.fov * 0.5))
 		var vp_size: Vector2 = get_viewport().get_visible_rect().size
 		var panel_fraction: float = (studio_panel.size.y / vp_size.y) if vp_size.y > 0 else 0.48
 		camera.h_offset = 0.0
 		camera.v_offset = -panel_fraction * half_h
 	else:
-		var half_h := distance * tan(deg_to_rad(camera.fov * 0.5))
+		var half_h := range_to_model * tan(deg_to_rad(camera.fov * 0.5))
 		var vp_size: Vector2 = get_viewport().get_visible_rect().size
 		var half_w: float = half_h * (vp_size.x / vp_size.y) if vp_size.y > 0 else half_h
 		var panel_fraction: float = (studio_panel.size.x / vp_size.x) if vp_size.x > 0 else 0.32
@@ -153,11 +166,14 @@ func _refresh() -> void:
 			history.pop_front()
 		future.clear()
 	last_snapshot = params.to_dict().duplicate(true)
+	var converting := mech.motion == Mech.Conversion.CLIP
 	var clip := mech.base_motion
 	mech.rebuild(params.to_dict())
-	_update_camera()
-	mech.play_motion(clip)
-	_select_motion_label(clip)
+	if converting:
+		mech.sample_export_pose(Mech.Conversion.CLIP, playhead)
+		_set_timeline(playhead)
+	else:
+		_play_clip(clip)
 
 
 func _label(box: VBoxContainer, title: String) -> Label:
@@ -252,6 +268,7 @@ func _build_ui() -> void:
 		nav_grid.add_child(tab)
 		category_buttons[category] = tab
 		tab.pressed.connect(_select_category.bind(category))
+	_build_forms(shell)
 	page_stack = VBoxContainer.new()
 	page_stack.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	shell.add_child(page_stack)
@@ -273,6 +290,98 @@ func _build_ui() -> void:
 	_build_motion(pages["Motion"])
 	_build_presets(pages["Presets"])
 	_build_export(pages["Export"])
+
+
+## Full playback starts on the road. Direct form changes traverse the
+## same timeline, in either direction, including the central mech pose.
+func _build_forms(shell: VBoxContainer) -> void:
+	var forms := HBoxContainer.new()
+	shell.add_child(forms)
+	for title in ["Vehicle", "Mech", "Spaceship"]:
+		var button := Button.new()
+		button.text = title
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.toggle_mode = true
+		var selected := StyleBoxFlat.new()
+		selected.bg_color = Color("24516a")
+		selected.set_corner_radius_all(5)
+		button.add_theme_stylebox_override("pressed", selected)
+		button.pressed.connect(_go_to_form.bind(form_buttons.size() * MIDPOINT))
+		form_buttons.append(button)
+		forms.add_child(button)
+	var row := HBoxContainer.new()
+	shell.add_child(row)
+	sequence.custom_minimum_size.x = 132
+	sequence.pressed.connect(_toggle_sequence)
+	row.add_child(sequence)
+	timeline.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	timeline.max_value = Mech.Conversion.DURATION
+	timeline.step = 0.005
+	timeline.value = MIDPOINT
+	timeline.value_changed.connect(_scrub)
+	row.add_child(timeline)
+
+
+func _set_timeline(time: float) -> void:
+	playhead = time
+	timeline.set_value_no_signal(time)
+	for i in form_buttons.size():
+		form_buttons[i].set_pressed_no_signal(absf(time - MIDPOINT * i) < 0.1)
+	sequence.text = "Pause" if travelling else ("Resume" if paused_sequence else "Play sequence")
+	_update_camera()
+
+
+func _scrub(time: float) -> void:
+	travelling = false
+	paused_sequence = false
+	mech.sample_export_pose(Mech.Conversion.CLIP, time)
+	_select_motion_label(Mech.Conversion.CLIP)
+	_set_timeline(time)
+
+
+func _go_to_form(time: float) -> void:
+	destination = time
+	travelling = true
+	paused_sequence = false
+	_select_motion_label(Mech.Conversion.CLIP)
+	_set_timeline(timeline.value)
+
+
+func _toggle_sequence() -> void:
+	if travelling:
+		travelling = false
+		paused_sequence = true
+		_set_timeline(timeline.value)
+	elif paused_sequence:
+		_go_to_form(destination)
+	else:
+		_scrub(0.0)
+		_go_to_form(Mech.Conversion.DURATION)
+
+
+func _process(delta: float) -> void:
+	if not travelling:
+		return
+	var time := move_toward(playhead, destination, delta * mech.playback_speed)
+	mech.sample_export_pose(Mech.Conversion.CLIP, time)
+	if is_equal_approx(time, destination):
+		travelling = false
+		if destination == MIDPOINT:
+			_play_clip("Idle")
+			return
+	_set_timeline(time)
+
+
+func _play_clip(clip: String) -> void:
+	if clip == Mech.Conversion.CLIP:
+		_scrub(0.0)
+		_go_to_form(Mech.Conversion.DURATION)
+		return
+	travelling = false
+	paused_sequence = false
+	mech.play_motion(clip)
+	_select_motion_label(clip)
+	_set_timeline(MIDPOINT)
 
 
 func _build_body(box: VBoxContainer) -> void:
@@ -368,7 +477,7 @@ func _build_motion(box: VBoxContainer) -> void:
 		animations.add_item(clip)
 	_style_control(animations, 54.0, 18)
 	box.add_child(animations)
-	animations.item_selected.connect(func(index: int): mech.play_motion(animations.get_item_text(index)))
+	animations.item_selected.connect(func(index: int): _play_clip(animations.get_item_text(index)))
 	_label(box, "Playback speed")
 	var playback := HSlider.new()
 	playback.min_value = 0.25
@@ -383,8 +492,7 @@ func _build_motion(box: VBoxContainer) -> void:
 	_style_control(stop_btn, 48.0, 16)
 	box.add_child(stop_btn)
 	stop_btn.pressed.connect(func():
-		mech.play_motion("Idle")
-		_select_motion_label("Idle"))
+		_play_clip("Idle"))
 	_label(box, "Drag on the viewport to orbit, wheel to zoom.")
 
 

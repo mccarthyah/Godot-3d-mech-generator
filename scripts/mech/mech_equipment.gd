@@ -2,17 +2,20 @@ extends RefCounted
 ## The kit uses rigid, single-bone meshes in skeleton rest space. Edit copies
 ## of the vertex buffers so all pieces follow the original animation tracks.
 static var shaded_meshes := {}
-## Wrist x of the HandR bone in skeleton rest space.
-const HAND_X := 1.86
 var panel: MeshInstance3D
 var hub_source: MeshInstance3D
 var paints: Dictionary
 
 
-func fit(items: Array, materials: Dictionary, p: Dictionary) -> void:
+func fit(items: Array, materials: Dictionary, p: Dictionary, rig: Skeleton3D) -> void:
 	paints = materials
+	var left_wrist := rig.get_bone_global_rest(rig.find_bone("HandR")).origin
+	var right_wrist := rig.get_bone_global_rest(rig.find_bone("HandL")).origin
+	var palm_axis := left_wrist
 	for item: MeshInstance3D in items:
-		if item.name == "chest armor":
+		if item.name == "hand palm":
+			palm_axis.z = item.get_aabb().get_center().z
+		elif item.name == "chest armor":
 			panel = item
 		elif item.name == "ankle hub-1":
 			hub_source = item
@@ -42,13 +45,23 @@ func fit(items: Array, materials: Dictionary, p: Dictionary) -> void:
 			_transform(twin, item.mesh, Transform3D(scale, origin + Vector3.RIGHT * 0.19))
 			_transform(item, item.mesh, Transform3D(scale, origin + Vector3.LEFT * 0.19))
 		elif part == "hand palm" or part == "thumb" or part.begins_with("finger"):
-			# The mesh on HandR (the mech's left) is a right-hand shape. Mirror it in
-			# place about its own wrist, so the mech's left hand is a left hand. The
-			# unflipped copy on HandL (the cannon arm, gun-less builds) is the right hand.
+			# The kit faces +Z. HandR is the mech's left, HandL its weapon side.
+			# Turn the template's curled fingertips (+Z) inward and mirror the
+			# entire assembly across the body. Both wrists inherit elbow motion.
+			var source := item.mesh
+			var turn := Basis(Vector3.UP, PI / 2)
+			var offset := Vector3(0, -0.115, 0)
+			if part == "thumb":
+				offset.y += 0.12
+			var placement := Transform3D(turn, right_wrist + offset - turn * palm_axis)
 			if gun == 0:
 				var other := _copy(item, "Left " + part)
-				_transform(other, item.mesh, Transform3D(Basis.IDENTITY, Vector3(-2.0 * HAND_X, 0, 0)), "HandL")
-			_transform(item, item.mesh, Transform3D(Basis.FLIP_X, Vector3(2.0 * HAND_X, 0, 0)))
+				_transform(other, source, placement, "HandL")
+			var mirror := Transform3D(Basis.FLIP_X, left_wrist - Basis.FLIP_X * right_wrist)
+			_transform(item, source, mirror * placement)
+	piece("Wrist joint", "HandR", "dark", left_wrist + Vector3.DOWN * 0.075, Vector3(0.35, 0.23, 0.36))
+	if gun == 0:
+		piece("Weapon wrist joint", "HandL", "dark", right_wrist + Vector3.DOWN * 0.075, Vector3(0.35, 0.23, 0.36))
 	if gun == 2:
 		piece("Barrel shroud", "HandL", "yellow", Vector3(-1.86, 1.76, 0.86), Vector3(0.78, 0.64, 0.32))
 		piece("Target sight", "HandL", "glow", Vector3(-1.86, 2.09, 0.9), Vector3(0.24, 0.09, 0.2))
@@ -218,3 +231,29 @@ func _transform(item: MeshInstance3D, source: Mesh, xform: Transform3D, bone := 
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	item.mesh = mesh
+
+## Convex tapered armour between two cross-sections. Each vertex is
+## rigidly bound like the panels imported with the kit.
+func fairing(title: String, bone: String, role: String, near: Vector3, far: Vector3, start: Vector2, end: Vector2) -> void:
+	var item := _copy(panel, title)
+	item.material_override = paints[role]
+	var points: Array[Vector3] = []
+	for i in 2:
+		var center := near if i == 0 else far
+		var size := start if i == 0 else end
+		for corner in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			points.append(center + Vector3(corner.x * size.x, corner.y * size.y, 0) * 0.5)
+	var joint := -1
+	for i in item.skin.get_bind_count():
+		if item.skin.get_bind_name(i) == bone:
+			joint = i
+			break
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for face in [[0,1,2,3], [7,6,5,4], [0,4,5,1], [1,5,6,2], [2,6,7,3], [3,7,4,0]]:
+		for corner in [0,1,2,0,2,3]:
+			surface.set_bones(PackedInt32Array([joint, 0, 0, 0]))
+			surface.set_weights(PackedFloat32Array([1, 0, 0, 0]))
+			surface.add_vertex(points[face[corner]])
+	surface.generate_normals()
+	item.mesh = surface.commit()

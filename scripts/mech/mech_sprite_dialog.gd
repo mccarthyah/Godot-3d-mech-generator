@@ -57,6 +57,8 @@ func _ready() -> void:
 	for clip in available:
 		if clip in ["Idle", "Walk", "Jump", "Duck", "Walk and Shoot"]:
 			sets["Movement"].append(clip)
+		elif clip == Baker.Builder.Conversion.CLIP:
+			sets["Transformation"] = [clip]
 		elif clip in ["Punch", "Shoot"]:
 			sets["Battle"].append(clip)
 	_set = _choice("Animation set", sets.keys(), 0)

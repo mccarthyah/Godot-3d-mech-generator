@@ -12,6 +12,7 @@ extends Node3D
 const MechMaterials = preload("res://scripts/mech/mech_materials.gd")
 const Equipment := preload("res://scripts/mech/mech_equipment.gd")
 const Chassis := preload("res://scripts/mech/mech_chassis.gd")
+const Conversion := preload("res://scripts/mech/mech_transform.gd")
 const KIT := preload("res://assets/mech/industrial_mech_rigged.glb")
 
 ## The model is about 4.6 units tall; this maps it to roughly 1.85 m.
@@ -19,7 +20,7 @@ const KIT_SCALE := 0.4
 
 ## Clips the studio offers. The first six are baked in the GLB; "Walk and
 ## Shoot" is built at runtime from the Walk legs and the Shoot arm.
-const CLIPS: Array[String] = ["Idle", "Walk", "Jump", "Punch", "Shoot", "Duck", "Walk and Shoot"]
+const CLIPS: Array[String] = ["Idle", "Walk", "Jump", "Punch", "Shoot", "Duck", "Walk and Shoot", Conversion.CLIP]
 
 ## Walk and Shoot runs 5 walk cycles (5 x 1.2 s) over one 6 s shoot pass, so both loop together.
 const WALK_SHOOT_WALK_REPEATS := 5
@@ -27,7 +28,7 @@ const WALK_SHOOT_WALK_REPEATS := 5
 const SHOOT_BONES := ["Chest", "Head", "ShoulderL", "ElbowL", "HandL"]
 
 ## Clip name -> length in seconds (after the build-time changes above).
-const CLIP_LENGTHS := {"Idle": 2.0, "Walk": 1.2, "Jump": 1.2, "Punch": 0.8, "Shoot": 6.0, "Duck": 1.4, "Walk and Shoot": 6.0}
+const CLIP_LENGTHS := {"Idle": 2.0, "Walk": 1.2, "Jump": 1.2, "Punch": 0.8, "Shoot": 6.0, "Duck": 1.4, "Walk and Shoot": 6.0, Conversion.CLIP: Conversion.DURATION}
 const LOOP_CLIPS := ["Idle", "Walk", "Walk and Shoot"]
 
 ## Reference material colours (sRGB), used to recognise a part's paint role
@@ -112,10 +113,13 @@ func rebuild(p: Dictionary) -> void:
 		push_error("Mech kit requires a skeleton and animation player")
 		return
 	var kit := Equipment.new()
-	kit.fit(items, cache, p)
+	kit.fit(items, cache, p, skeleton)
 	var chassis := Chassis.new()
 	chassis.build(skeleton, kit, root.find_children("*", "MeshInstance3D", true, false), p)
+	var conversion := Conversion.new()
+	conversion.build(chassis, p)
 	_build_clip_library(player, chassis, bool(p.get("gun", 1)))
+	conversion.bake(player)
 	for clip in CLIP_LENGTHS:
 		if player.has_animation(clip):
 			var anim := player.get_animation(clip)
@@ -214,13 +218,13 @@ func _build_clip_library(player: AnimationPlayer, chassis: Chassis, armed: bool)
 		if _bone_of(shoot_track_src, i) in SHOOT_BONES:
 			_append_track(combo, shoot_track_src, i)
 	lib.add_animation("Walk and Shoot", combo)
-	if armed:
-		for clip in CLIPS:
-			chassis.aim(lib.get_animation(clip))
-	else:
-		# Gun-less builds still keep the hand's fingers down while the arm is raised.
-		for clip in ["Shoot", "Walk and Shoot"]:
-			chassis.aim(lib.get_animation(clip), false)
+	for clip in lib.get_animation_list():
+		var anim := lib.get_animation(clip)
+		chassis.pose_free_arm(anim, "R")
+		if armed:
+			chassis.aim(anim)
+		else:
+			chassis.pose_free_arm(anim, "L")
 	for name in player.get_animation_library_list():
 		player.remove_animation_library(name)
 	player.add_animation_library("", lib)
@@ -291,7 +295,7 @@ func sample_export_pose(clip: String, seconds: float) -> void:
 
 
 func _on_animation_finished(finished: StringName) -> void:
-	if String(finished) in LOOP_CLIPS:
+	if String(finished) == Conversion.CLIP or String(finished) in LOOP_CLIPS:
 		return
 	if String(finished) != motion:
 		return
