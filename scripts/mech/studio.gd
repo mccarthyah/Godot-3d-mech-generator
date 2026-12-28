@@ -7,6 +7,7 @@ const Mech = preload("res://scripts/mech/mech.gd")
 const MechParams = preload("res://scripts/mech/mech_params.gd")
 const MechMaterials = preload("res://scripts/mech/mech_materials.gd")
 const MechSpriteDialog = preload("res://scripts/mech/mech_sprite_dialog.gd")
+const Switcher = preload("res://scripts/studio_switcher.gd")
 const ACCENT := Color("70d6cd")
 
 const COLOUR_KEYS := ["blue", "yellow", "white", "dark", "glow"]
@@ -34,7 +35,7 @@ var distance := 5.55
 var dragging := false
 var studio_env: Environment
 var studio_panel: PanelContainer
-var heading: Label
+var heading: Switcher
 var is_portrait := false
 var layer_root: CanvasLayer
 var nav_grid: GridContainer
@@ -102,15 +103,28 @@ func _ready() -> void:
 	add_child(camera)
 	camera.current = true
 	camera.fov = 38
+	var session: Dictionary = Switcher.sessions.get(Switcher.MECH, {})
+	if not session.is_empty():
+		params.values = session.values
+		history = session.history
+		future = session.future
 	_update_camera()
 	_build_ui()
 	get_viewport().size_changed.connect(_on_viewport_size_changed)
 	_on_viewport_size_changed()
 	mech.returned_to_base.connect(_select_motion_label)
-	_refresh()
+	_sync_controls()
+
+
+func _session() -> Dictionary:
+	if last_snapshot != params.values:
+		_refresh() # A slider edit may still be queued.
+	return {"values": params.to_dict(), "history": history, "future": future}
 
 
 func _update_camera() -> void:
+	if not is_inside_tree():
+		return # A deferred update can arrive after switching studios.
 	var center := 0.9
 	if int(params.values.chassis) >= 2:
 		center = 0.78
@@ -254,12 +268,9 @@ func _build_ui() -> void:
 	var header_bar := HBoxContainer.new()
 	header_bar.alignment = BoxContainer.ALIGNMENT_BEGIN
 	shell.add_child(header_bar)
-	heading = Label.new()
-	heading.text = "Mech Studio"
-	heading.size_flags_stretch_ratio = 1.7
-	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	heading.add_theme_font_size_override("font_size", 20)
-	heading.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	heading = Switcher.new()
+	heading.setup(Switcher.MECH, _session)
+	heading.size_flags_stretch_ratio = 2.4
 	header_bar.add_child(heading)
 	for title in ["Undo", "Redo", "Reset"]:
 		var action := Button.new()
@@ -733,8 +744,6 @@ func _apply_layout(portrait: bool) -> void:
 		studio_panel.offset_top = 12
 		studio_panel.offset_bottom = -12
 		studio_panel.offset_right = minf(vp_size.x * 0.42, 420.0)
-	var panel_width := vp_size.x - 12.0 if portrait else minf(vp_size.x * 0.48, 460.0) - 12.0
-	heading.text = "Mech Studio" if panel_width >= 360 else "Studio"
 	nav_grid.visible = true
 	page_picker.visible = false
 	nav_grid.columns = 3
@@ -767,10 +776,7 @@ func _ui_scale_for(portrait: bool) -> float:
 ## minimum touch-target heights are all set here, so one pass resizes the UI.
 func _size_menu(node: Node, s: float) -> void:
 	if node is Label:
-		node.add_theme_font_size_override("font_size", roundi((20 if node == heading else 16) * s))
-		if node == heading:
-			node.autowrap_mode = TextServer.AUTOWRAP_OFF
-			node.clip_text = true
+		node.add_theme_font_size_override("font_size", roundi(16 * s))
 	elif node is BaseButton or node is LineEdit or node is SpinBox or node is HSlider:
 		node.custom_minimum_size.y = roundf(44.0 * s)
 		node.add_theme_font_size_override("font_size", roundi(16 * s))

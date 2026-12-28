@@ -2,6 +2,7 @@ extends Node3D
 
 const Definition = preload("res://scripts/creature/definition.gd")
 const Quadruped = preload("res://scripts/creature/quadruped.gd")
+const Switcher = preload("res://scripts/studio_switcher.gd")
 var design := Definition.new()
 var creature := Quadruped.new()
 var camera := Camera3D.new()
@@ -46,7 +47,7 @@ var layer_root: CanvasLayer
 var tools_grid: GridContainer
 var nav_grid: GridContainer
 var lock_grid: GridContainer
-var heading: Label
+var heading: Switcher
 var tools_button: Button
 var tools_open := false
 var page_picker: OptionButton
@@ -55,8 +56,23 @@ var category_buttons: Dictionary = {}
 var active_category := "Body"
 var swatch_grids: Array[GridContainer] = []
 
+## The window outlives this scene, so hand it back as it was.
+var root_scale: Array = []
+func _exit_tree() -> void:
+	if root_scale.is_empty():
+		return
+	var root := get_tree().root
+	# Restoring the scale resizes the window, which this studio should ignore.
+	root.size_changed.disconnect(_on_viewport_size_changed)
+	root.content_scale_mode = root_scale[0]
+	root.content_scale_size = root_scale[1]
+	root.content_scale_factor = root_scale[2]
+
+
 # Match the Character Studio's logical-point scaling.
 func _sync_web_ui_scale() -> void:
+	var root := get_tree().root
+	root_scale = [root.content_scale_mode, root.content_scale_size, root.content_scale_factor]
 	var factor := 1.0
 	if OS.has_feature("web"):
 		factor = float(JavaScriptBridge.eval("window.devicePixelRatio || 1"))
@@ -105,13 +121,25 @@ func _ready() -> void:
 	camera.fov = 38
 	_update_camera()
 	_sync_web_ui_scale()
+	var session: Dictionary = Switcher.sessions.get(Switcher.CREATURE, {})
+	if not session.is_empty():
+		design.values = session.values
+		history = session.history
+		future = session.future
 	_build_ui()
 	get_viewport().size_changed.connect(_on_viewport_size_changed)
 	_on_viewport_size_changed()
 	creature.returned_to_base.connect(_select_motion_label)
-	_refresh()
+	_sync_controls()
+
+func _session() -> Dictionary:
+	if last_snapshot != design.values:
+		_refresh() # A slider edit may still be queued.
+	return {"values": design.values.duplicate(true), "history": history, "future": future}
 
 func _update_camera() -> void:
+	if not is_inside_tree():
+		return # A deferred update can arrive after switching studios.
 	var target := Vector3(0, 0.85, 0)
 	camera.position = target + Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch)) * distance
 	camera.look_at(target)
@@ -296,11 +324,8 @@ func _build_ui() -> void:
 	header_bar.alignment = BoxContainer.ALIGNMENT_BEGIN
 	shell.add_child(header_bar)
 	
-	heading = Label.new()
-	heading.text = "Creature Studio"
-	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	heading.add_theme_font_size_override("font_size", 20)
-	heading.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	heading = Switcher.new()
+	heading.setup(Switcher.CREATURE, _session)
 	header_bar.add_child(heading)
 	
 	tools_button = Button.new()
@@ -695,7 +720,6 @@ func _apply_layout(portrait: bool) -> void:
 		studio_panel.offset_bottom = -12
 		studio_panel.offset_right = minf(vp_size.x * 0.42, 420.0)
 	var panel_width := vp_size.x - 12.0 if portrait else minf(vp_size.x * 0.48, 460.0) - 12.0
-	heading.text = "Creature Studio" if panel_width >= 360 else "Studio"
 	lock_grid.columns = 1 if panel_width < 500 else 2
 	nav_grid.visible = not tools_open
 	page_picker.visible = not tools_open and category_pages[active_category].size() > 1
@@ -716,9 +740,6 @@ func _size_menu(node: Node, portrait: bool) -> void:
 	if node is Label:
 		node.add_theme_font_size_override("font_size", 16 if portrait else 15)
 		node.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		if node == heading:
-			node.autowrap_mode = TextServer.AUTOWRAP_OFF
-			node.clip_text = true
 	elif node is BaseButton or node is LineEdit or node is SpinBox or node is HSlider:
 		# Scaled 25% smaller vertically (from 56 down to 42) for comfortable, compact ergonomics
 		node.custom_minimum_size.y = 42 if portrait else 40

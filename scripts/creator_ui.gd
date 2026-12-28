@@ -11,11 +11,13 @@ signal feet_view_requested()
 
 const Wardrobe = preload("res://scripts/wardrobe_catalog.gd")
 const SpriteDialog = preload("res://scripts/sprite_dialog.gd")
+const Switcher = preload("res://scripts/studio_switcher.gd")
 const DYES: Array[Color] = [Color("ad2149"), Color("da6b29"), Color("dbac45"), Color("237658"),
 	Color("16888d"), Color("334d8f"), Color("6640a7"), Color("232339")]
 const LEATHERS: Array[Color] = [Color("202039"), Color("563228"), Color("a65b2f"), Color("ebdcca"),
 	Color("ad2149"), Color("237658"), Color("334d8f"), Color("6640a7")]
 const PANEL_RIGHT := 0.27
+const PANEL_MIN_WIDTH := 320.0
 const VIEWS_TOP := 0.93
 const SECTION_COLOR := Color("70d6cd")
 const TEXT_COLOR := Color(0.84, 0.87, 0.93)
@@ -41,6 +43,7 @@ var _sliders := {}
 var _pickers := {}
 var _options := {}
 var _status_label: Label
+var switcher: Switcher
 var _slot_button: OptionButton
 var _load_button: Button
 var _export_folder: Button
@@ -67,6 +70,17 @@ func _ready() -> void:
 func bind(character: Character) -> void:
 	_character = character
 	_character.animation_changed.connect(_show_animation)
+
+
+func _session() -> Dictionary:
+	return {"params": _params.duplicate(), "history": _history, "future": _future}
+
+
+func restore_session(session: Dictionary) -> void:
+	set_params(session.params)
+	_history = session.history
+	_future = session.future
+	_update_history()
 
 
 func get_panel() -> Control:
@@ -104,6 +118,8 @@ func _build() -> void:
 	_panel.anchor_top = 0.02
 	_panel.anchor_right = PANEL_RIGHT
 	_panel.anchor_bottom = 0.98
+	# Narrow windows would otherwise cut off the controls.
+	_panel.custom_minimum_size.x = PANEL_MIN_WIDTH
 	_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(_panel)
 
@@ -253,10 +269,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 
 func _build_header() -> void:
-	var title := Label.new()
-	title.text = "Character Creator"
-	title.add_theme_font_size_override("font_size", 26)
-	_content.add_child(title)
+	switcher = Switcher.new()
+	switcher.setup(Switcher.CHARACTER, _session)
+	switcher.custom_minimum_size.y = 42
+	switcher.add_theme_font_size_override("font_size", 20)
+	_content.add_child(switcher)
 
 	var row := HBoxContainer.new()
 	var randomize := _button("Randomize look", Callable(self, "_randomize"))
@@ -440,6 +457,10 @@ func _build_footer() -> void:
 	hint.add_theme_font_size_override("font_size", 14)
 	hint.add_theme_color_override("font_color", TEXT_COLOR)
 	add_child(hint)
+	var place_hint := func():
+		hint.offset_left = maxf(0.0, _panel.get_rect().end.x + 14.0 - hint.anchor_left * size.x)
+	_panel.resized.connect(place_hint)
+	place_hint.call_deferred()
 
 	var views := HBoxContainer.new()
 	views.anchor_left = 0.67

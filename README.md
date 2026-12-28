@@ -4,6 +4,10 @@ A mech creator built with **Godot 4.7.2**. It restyles a rigged base model
 (`assets/mech/industrial_mech_rigged.glb`) with generated chassis, armour and
 equipment. Every mech also folds into a vehicle and a spaceship.
 
+The project also includes a character creator and a creature studio. Click the
+studio name at the top of the panel to switch between them. Each keeps its
+design and undo history until you close the app.
+
 ## Mech Studio
 
 Press **Play** to open `res://scenes/mech_studio.tscn`.
@@ -46,15 +50,15 @@ runtime.
 
 1. Install Godot 4.7.2 (stable) from <https://godotengine.org>.
 2. Open this folder as a project (or import `project.godot`).
-3. Open `res://scenes/main.tscn` and press **F6** (Run Current Scene). **F5**
-   starts Mech Studio.
+3. Press **F5** / **Play**, then choose **Character Creator** from the studio
+   name menu. To open it directly, run `res://scenes/main.tscn` with **F6**.
 
 The editor viewport, the game window and a headless export all work the same
 way; nothing depends on editor-only features.
 
 ## Web demo
 
-A browser build of Mech Studio is published to GitHub Pages:
+A browser build with all three creators is published to GitHub Pages:
 
 <https://mccarthyah.github.io/Godot-3d-mech-generator/>
 

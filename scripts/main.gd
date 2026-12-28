@@ -23,9 +23,11 @@ func _ready() -> void:
 	_ui.hands_view_requested.connect(_camera.hands_view)
 	_ui.feet_view_requested.connect(_camera.feet_view)
 
-	var defaults := CharacterParams.new()
-	_character.set_params(defaults)
-	_ui.set_params(defaults)
+	var session: Dictionary = CreatorUI.Switcher.sessions.get(CreatorUI.Switcher.CHARACTER, {})
+	if session.is_empty():
+		_ui.set_params(CharacterParams.new())
+	else:
+		_ui.restore_session(session)
 	_character.animation_changed.connect(_camera.preview_motion)
 	_character.play_animation("idle")
 
