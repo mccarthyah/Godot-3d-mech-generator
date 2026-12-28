@@ -4,9 +4,9 @@ A mech creator built with **Godot 4.7.2**. It restyles a rigged base model
 (`assets/mech/industrial_mech_rigged.glb`) with generated chassis, armour and
 equipment. Every mech also folds into a vehicle and a spaceship.
 
-The project also includes a character creator and a creature studio. Click the
-studio name at the top of the panel to switch between them. Each keeps its
-design and undo history until you close the app.
+Use the studio name at the top of the panel to switch between Mech Studio,
+Character Creator, Creature Studio and Alien Generator. Each keeps its design
+and undo history until you close the app.
 
 ## Mech Studio
 
@@ -36,6 +36,33 @@ The code is in `scripts/mech/`: `mech_params.gd` holds the settings,
 godot --headless --path . --script res://tests/mech_generation_test.gd
 ```
 
+## Alien Generator
+
+Choose **Alien Generator** from the studio menu or open
+`res://scenes/alien_studio.tscn`. The four body plans use the same metre
+scale as Character Creator. Turn on **Soldier scale** for a 1.78 m soldier
+wearing the Siege kit. Only the alien goes into the exported model.
+
+![Insectoid, biped, soldier, quadruped and serpent at the same scale](docs/alien-lineup.png)
+
+* **Anatomy** lets you choose a body plan, skull, crest and number of eye pairs.
+  Change the proportions with the sliders. **Randomize all** can change body
+  plan, while **Vary this plan** keeps it. Replay a seed to reproduce a roll.
+  Manual edits clear the seed.
+* **Surface** has six colour sets plus separate controls for the hide,
+  carapace, bone and luminous tissue.
+* **Motion** previews Idle, Travel and Strike. Travel uses an alternating
+  stride, a six-legged tripod gait, a diagonal trot or a serpentine wave.
+  Travel plays in place so a game controller can move the root.
+* **Files** includes six starting designs, a local save slot
+  (`user://alien_design.json`) and animated GLB export. The GLB contains
+  articulated mesh parts with transform animations. The preview stage and
+  comparison soldier stay in the studio.
+
+Drag to orbit, use the wheel or pinch to zoom, and press **Reset view** to
+restore framing. Run the rig and GLB round-trip tests with
+`godot --headless --path . --script res://tests/alien_test.gd`.
+
 ## Character creator
 
 The project also contains the character creator it grew from, in
@@ -58,7 +85,7 @@ way; nothing depends on editor-only features.
 
 ## Web demo
 
-A browser build with all three creators is published to GitHub Pages:
+The browser build is published to GitHub Pages:
 
 <https://mccarthyah.github.io/Godot-3d-mech-generator/>
 

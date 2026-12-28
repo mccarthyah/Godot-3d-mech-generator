@@ -5,8 +5,10 @@ extends OptionButton
 const MECH := "res://scenes/mech_studio.tscn"
 const CHARACTER := "res://scenes/main.tscn"
 const CREATURE := "res://scenes/creature_studio.tscn"
+const ALIEN := "res://scenes/alien_studio.tscn"
 ## Paths rather than preloads: every one of these scenes contains this menu.
-const STUDIOS := {MECH: "Mech Studio", CHARACTER: "Character Creator", CREATURE: "Creature Studio"}
+const STUDIOS := {MECH: "Mech Studio", CHARACTER: "Character Creator", CREATURE: "Creature Studio",
+	ALIEN: "Alien Generator"}
 
 ## Scene path -> the state that studio returned from its capture callback.
 static var sessions := {}
