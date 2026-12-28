@@ -16,6 +16,7 @@ const DYES: Array[Color] = [Color("ad2149"), Color("da6b29"), Color("dbac45"), C
 const LEATHERS: Array[Color] = [Color("202039"), Color("563228"), Color("a65b2f"), Color("ebdcca"),
 	Color("ad2149"), Color("237658"), Color("334d8f"), Color("6640a7")]
 const PANEL_RIGHT := 0.27
+const VIEWS_TOP := 0.93
 const SECTION_COLOR := Color("70d6cd")
 const TEXT_COLOR := Color(0.84, 0.87, 0.93)
 const MUTED_COLOR := Color(0.6, 0.64, 0.73)
@@ -41,6 +42,19 @@ var _pickers := {}
 var _options := {}
 var _status_label: Label
 var _slot_button: OptionButton
+var _load_button: Button
+var _export_folder: Button
+var _undo_buttons: Array[Button] = []
+var _redo_buttons: Array[Button] = []
+const HISTORY_LIMIT := 40
+## Slider and colour picker changes within this window share an undo step.
+const MERGE_MS := 700
+var _history: Array[CharacterParams] = []
+var _future: Array[CharacterParams] = []
+var _recorded: CharacterParams
+var _restoring := false
+var _merge_key := ""
+var _merge_time := 0
 var _sprite_dialog: SpriteDialog
 
 
@@ -95,7 +109,7 @@ func _build() -> void:
 
 	var margin := MarginContainer.new()
 	margin.add_theme_constant_override("margin_left", 18)
-	margin.add_theme_constant_override("margin_right", 16)
+	margin.add_theme_constant_override("margin_right", 6)
 	margin.add_theme_constant_override("margin_top", 16)
 	margin.add_theme_constant_override("margin_bottom", 14)
 	_panel.add_child(margin)
@@ -107,7 +121,7 @@ func _build() -> void:
 	_content.add_theme_constant_override("separation", 12)
 	_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_content.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	_main_scroll.add_child(_content)
+	_main_scroll.add_child(_beside_scrollbar(_content))
 
 	_build_header()
 	_section("Wardrobe")
@@ -132,7 +146,7 @@ func _build() -> void:
 	_content = VBoxContainer.new()
 	_content.add_theme_constant_override("separation", 6)
 	_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_face_scroll.add_child(_content)
+	_face_scroll.add_child(_beside_scrollbar(_content))
 	_build_face_section()
 	_content = main_content
 	reset_view_requested.connect(_show_main)
@@ -140,15 +154,37 @@ func _build() -> void:
 	feet_view_requested.connect(_show_main)
 
 
+## Keeps the scrollbar clear of the controls.
+func _beside_scrollbar(content: Control) -> MarginContainer:
+	var gutter := MarginContainer.new()
+	gutter.add_theme_constant_override("margin_right", 10)
+	gutter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	gutter.add_child(content)
+	return gutter
+
+
 func _build_motion_panel() -> void:
+	# Scroll in short windows instead of covering the view buttons.
+	var scroll := ScrollContainer.new()
+	scroll.name = "AnimationScroll"
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.anchor_left = 1.0
+	scroll.anchor_right = 1.0
+	scroll.offset_left = -183
+	scroll.offset_right = -14
+	scroll.offset_top = 26
+	add_child(scroll)
 	var panel := VBoxContainer.new()
 	panel.name = "Animations"
-	panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	panel.offset_left = -183
-	panel.offset_right = -26
-	panel.offset_top = 26
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	panel.add_theme_constant_override("separation", 6)
-	add_child(panel)
+	var gutter := _beside_scrollbar(panel)
+	scroll.add_child(gutter)
+	# End at the last button so the space below still orbits the camera.
+	var fit := func():
+		scroll.offset_bottom = minf(scroll.offset_top + gutter.get_combined_minimum_size().y, size.y * VIEWS_TOP - 8)
+	resized.connect(fit)
+	gutter.minimum_size_changed.connect(fit)
 	var title := Label.new()
 	title.text = "ANIMATIONS"
 	title.add_theme_font_size_override("font_size", 14)
@@ -201,7 +237,14 @@ func _preview(clip: String) -> void:
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if not event is InputEventKey or not event.pressed or event.echo:
+	if not event is InputEventKey or not event.pressed:
+		return
+	if event.is_command_or_control_pressed() and not event.alt_pressed:
+		if event.keycode == KEY_Z or event.keycode == KEY_Y:
+			_step_history(event.keycode == KEY_Y or event.shift_pressed)
+			get_viewport().set_input_as_handled()
+		return
+	if event.echo or event.alt_pressed or event.ctrl_pressed or event.meta_pressed:
 		return
 	var index := SHORTCUTS.find(event.keycode)
 	if index >= 0:
@@ -227,6 +270,7 @@ func _build_header() -> void:
 	reset.custom_minimum_size = Vector2(74, 38)
 	row.add_child(reset)
 	_content.add_child(row)
+	_build_history_row()
 
 	var edit := _button("Edit face", _edit_face)
 	edit.custom_minimum_size.y = 36
@@ -234,6 +278,22 @@ func _build_header() -> void:
 	var sprites := _button("Export 2D sprites…", _open_sprites)
 	sprites.custom_minimum_size.y = 36
 	_content.add_child(sprites)
+
+
+func _build_history_row() -> void:
+	var row := HBoxContainer.new()
+	var undo := _button("Undo", _step_history.bind(false))
+	undo.tooltip_text = "Ctrl+Z"
+	_undo_buttons.append(undo)
+	var redo := _button("Redo", _step_history.bind(true))
+	redo.tooltip_text = "Ctrl+Y or Ctrl+Shift+Z"
+	_redo_buttons.append(redo)
+	for button: Button in [undo, redo]:
+		button.disabled = true
+		button.custom_minimum_size.y = 34
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(button)
+	_content.add_child(row)
 
 
 func _open_sprites() -> void:
@@ -261,7 +321,7 @@ func _build_hair_section() -> void:
 	_section("Hair")
 	_option("Style", "hair_style", ["Bald", "Short", "Bob", "Long", "Ponytail", "Curly"],
 			["bald", "short", "bob", "long", "ponytail", "curly"])
-	_color("Color", "hair_color", Palettes.HAIR)
+	_color("Colour", "hair_color", Palettes.HAIR)
 
 
 func _build_face_section() -> void:
@@ -274,6 +334,7 @@ func _build_face_section() -> void:
 	for item in row.get_children():
 		item.custom_minimum_size.y = 36
 		item.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_build_history_row()
 	_section("Face shape")
 	_wardrobe_row("Shape", "face_shape", CharacterParams.FACE_SHAPES)
 	_face_slider("Jaw width", "jaw_width")
@@ -342,11 +403,15 @@ func _build_preset_section() -> void:
 	_slot_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(_slot_button)
 	row.add_child(_button("Save", Callable(self, "_save_preset")))
-	row.add_child(_button("Load", Callable(self, "_load_preset")))
+	_load_button = _button("Load", Callable(self, "_load_preset"))
+	row.add_child(_load_button)
+	_slot_button.item_selected.connect(_update_load.unbind(1))
+	_update_load()
 	_content.add_child(row)
 
 	_status_label = Label.new()
 	_status_label.add_theme_color_override("font_color", MUTED_COLOR)
+	_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_content.add_child(_status_label)
 
 
@@ -361,6 +426,11 @@ func _build_footer() -> void:
 	var export_button := _button("Export character (.tscn)", Callable(self, "_export_scene"))
 	export_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_content.add_child(export_button)
+	if not OS.has_feature("web"):
+		_export_folder = _button("Show export in folder", func():
+			OS.shell_show_in_file_manager(ProjectSettings.globalize_path(_export_folder.get_meta("path"))))
+		_export_folder.hide()
+		_content.add_child(_export_folder)
 
 	var hint := Label.new()
 	hint.text = "Drag to orbit  /  Scroll to zoom"
@@ -374,7 +444,7 @@ func _build_footer() -> void:
 	var views := HBoxContainer.new()
 	views.anchor_left = 0.67
 	views.anchor_right = 0.98
-	views.anchor_top = 0.93
+	views.anchor_top = VIEWS_TOP
 	views.anchor_bottom = 0.98
 	views.add_theme_constant_override("separation", 8)
 	views.add_child(_button("Face", _edit_face))
@@ -414,6 +484,7 @@ func _slider(title: String, min_value: float, max_value: float, step: float, pro
 	slider.max_value = max_value
 	slider.step = step
 	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	slider.value = clampf(float(_params.get(prop)), min_value, max_value)
 	slider.value_changed.connect(_on_slider.bind(prop, fmt, value_label))
 	row.add_child(slider)
@@ -537,14 +608,14 @@ func _on_slider(value: float, prop: String, fmt: String, value_label: Label) -> 
 		return
 	_params.set(prop, value)
 	value_label.text = _format_value(fmt, value)
-	_apply()
+	_apply(prop)
 
 
 func _on_color(color: Color, prop: String) -> void:
 	if _suspend:
 		return
 	_params.set(prop, color)
-	_apply()
+	_apply(prop)
 
 
 func _on_swatch(prop: String, color: Color) -> void:
@@ -575,13 +646,56 @@ func _refresh_labels() -> void:
 		label.text = _format_value(fmt, _params.get(prop))
 
 
-func _apply() -> void:
+## [param merge_key] names the control when an edit arrives as a stream.
+func _apply(merge_key := "") -> void:
+	_record(merge_key)
 	if _character != null:
 		_character.set_params(_params)
 	emit_signal("params_changed", _params.duplicate())
 
 
+# --- History ------------------------------------------------------------
+
+func _record(merge_key: String) -> void:
+	var now := Time.get_ticks_msec()
+	if _recorded != null and not _restoring:
+		if _recorded.to_dict() == _params.to_dict():
+			return
+		if merge_key.is_empty() or merge_key != _merge_key or now - _merge_time > MERGE_MS:
+			_history.append(_recorded)
+			if _history.size() > HISTORY_LIMIT:
+				_history.pop_front()
+		_future.clear()
+	_merge_key = merge_key
+	_merge_time = now
+	_recorded = _params.duplicate()
+	_update_history()
+
+
+func _step_history(redo: bool) -> void:
+	var source := _future if redo else _history
+	if source.is_empty():
+		return
+	(_history if redo else _future).append(_recorded)
+	_restoring = true
+	set_params(source.pop_back())
+	_restoring = false
+	_status_label.text = "Redone" if redo else "Undone"
+
+
+func _update_history() -> void:
+	for button in _undo_buttons:
+		button.disabled = _history.is_empty()
+	for button in _redo_buttons:
+		button.disabled = _future.is_empty()
+
+
 # --- Actions ------------------------------------------------------------
+
+func _update_load() -> void:
+	_load_button.disabled = not PresetStore.exists(PresetStore.SLOTS[_slot_index()])
+
+
 
 func _reset() -> void:
 	set_params(CharacterParams.new())
@@ -633,6 +747,7 @@ func _save_preset() -> void:
 		_status_label.text = "Saved to slot %s" % slot
 	else:
 		_status_label.text = "Could not save preset"
+	_update_load()
 
 
 func _load_preset() -> void:
@@ -640,7 +755,7 @@ func _load_preset() -> void:
 	var slot := PresetStore.SLOTS[index]
 	var loaded: CharacterParams = PresetStore.load(slot)
 	if loaded == null:
-		_status_label.text = "Slot %s is empty" % slot
+		_status_label.text = ("Slot %s could not be read" if PresetStore.exists(slot) else "Slot %s is empty") % slot
 		return
 	set_params(loaded)
 	_status_label.text = "Loaded slot %s" % slot
@@ -663,10 +778,18 @@ func _export_scene() -> void:
 	var packed := PackedScene.new()
 	var error := packed.pack(avatar)
 	avatar.free()
-	var path := "user://character_%d.tscn" % Time.get_ticks_msec()
+	# The date keeps exports from different sessions apart.
+	var stamp := Time.get_datetime_string_from_system().replace(":", "-")
+	var path := "user://character_%s_%d.tscn" % [stamp, Time.get_ticks_msec()]
 	if error == OK:
 		error = ResourceSaver.save(packed, path)
 	if error == OK:
 		_status_label.text = "Exported %s" % path.get_file()
+		if OS.has_feature("web"):
+			JavaScriptBridge.download_buffer(FileAccess.get_file_as_bytes(path), path.get_file(), "text/plain")
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+		else:
+			_export_folder.set_meta("path", path)
+			_export_folder.show()
 	else:
 		_status_label.text = "Export failed (error %d)" % error

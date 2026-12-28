@@ -23,6 +23,10 @@ const FACE_RANGES := {
 	"brow_thickness": Vector2(0.45, 1.75), "brow_tilt": Vector2(-18, 18)
 }
 const Wardrobe = preload("res://scripts/wardrobe_catalog.gd")
+const NUMBERS := ["height", "build", "head_size", "sleeve_length", "bottom_length"]
+const STYLES := ["hair_style", "accessory", "hat", "outfit", "cape", "footwear", "gloves", "facial_hair"]
+const COLOURS := ["skin", "hair_color", "eye_color", "top_color", "bottom_color",
+	"hat_color", "cape_color", "shoe_color", "glove_color"]
 
 var height: float = 1.78          # metres, floor to crown of head
 var build: float = 0.5            # 0 = slim, 1 = broad / heavy
@@ -176,45 +180,17 @@ static func parse(data: Variant) -> CharacterParams:
 	if typeof(data) != TYPE_DICTIONARY:
 		return params
 	var d: Dictionary = data
-	for prop in FACE_STYLES:
+	# Damaged or hand-edited entries keep the default for that property.
+	for prop in NUMBERS + FACE_RANGES.keys():
+		var value: Variant = d.get(prop)
+		if (value is float or value is int) and is_finite(value):
+			params.set(prop, float(value))
+	for prop in STYLES + FACE_STYLES.keys():
 		if d.get(prop) is String:
 			params.set(prop, d[prop])
-	for prop in FACE_RANGES:
-		if d.get(prop) is float or d.get(prop) is int:
-			params.set(prop, float(d[prop]))
-	if d.has("height"):
-		params.height = float(d["height"])
-	if d.has("build"):
-		params.build = float(d["build"])
-	if d.has("head_size"):
-		params.head_size = float(d["head_size"])
-	if d.has("skin"):
-		params.skin = Color.from_string(str(d["skin"]), Color.BLACK)
-	if d.has("hair_style"):
-		params.hair_style = str(d["hair_style"])
-	if d.has("hair_color"):
-		params.hair_color = Color.from_string(str(d["hair_color"]), Color.BLACK)
-	if d.has("eye_color"):
-		params.eye_color = Color.from_string(str(d["eye_color"]), Color.BLACK)
-	if d.has("top_color"):
-		params.top_color = Color.from_string(str(d["top_color"]), Color.BLACK)
-	if d.has("bottom_color"):
-		params.bottom_color = Color.from_string(str(d["bottom_color"]), Color.BLACK)
-	if d.has("sleeve_length"):
-		params.sleeve_length = float(d["sleeve_length"])
-	if d.has("bottom_length"):
-		params.bottom_length = float(d["bottom_length"])
-	if d.has("accessory"):
-		params.accessory = str(d["accessory"])
-	params.hat = str(d.get("hat", params.hat))
-	params.outfit = str(d.get("outfit", params.outfit))
-	params.cape = str(d.get("cape", params.cape))
-	params.hat_color = Color.from_string(str(d.get("hat_color", "")), params.hat_color)
-	params.cape_color = Color.from_string(str(d.get("cape_color", "")), params.cape_color)
-	params.footwear = str(d.get("footwear", params.footwear))
-	params.gloves = str(d.get("gloves", params.gloves))
-	params.facial_hair = str(d.get("facial_hair", params.facial_hair))
-	params.shoe_color = Color.from_string(str(d.get("shoe_color", "")), params.shoe_color)
-	params.glove_color = Color.from_string(str(d.get("glove_color", "")), params.glove_color)
+	for prop in COLOURS:
+		if d.get(prop) is String:
+			params.set(prop, Color.from_string(d[prop], params.get(prop)))
+	# Beards were added in version 3 and start out matching the hair.
 	params.beard_color = Color.from_string(str(d.get("beard_color", "")), params.hair_color)
 	return params.normalize()

@@ -25,6 +25,8 @@ func _run() -> void:
 	var invalid := CharacterParams.parse({"hat": "missing", "cape": "missing", "outfit": "missing"})
 	_check(invalid.hat == "none" and invalid.cape == "none" and invalid.outfit == "hoodie", "Invalid styles")
 
+	_check_damaged_saves()
+
 	var old := CharacterParams.parse({"version": 2, "hat": "dragon", "outfit": "ember", "hair_color": "bd5522"})
 	_check(old.footwear == "sneakers" and old.gloves == "none" and old.facial_hair == "none", "Legacy defaults")
 	_check(old.beard_color == old.hair_color and old.hat == "dragon", "Old colours or hat lost")
@@ -34,6 +36,10 @@ func _run() -> void:
 	root.add_child(scene)
 	var avatar: Character = scene.get_node("CharacterRoot")
 	var ui: CreatorUI = scene.get_node("Overlay/UI")
+	_check_history(ui, avatar)
+	_check_export(ui)
+	ui.set_params(CharacterParams.new())
+	avatar.play_animation("idle")
 	var player: AnimationPlayer = avatar.get_node("AnimationPlayer")
 	player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	var counts := {"hat": 22, "outfit": 21, "cape": 6, "gloves": 11, "footwear": 11, "facial_hair": 11}
@@ -185,6 +191,82 @@ func _run() -> void:
 	_check(avatar._legs.l.foot.has_node("Sneaker"), "Reset lost sneakers")
 	print("Wardrobe checks finished with %d failures" % failures)
 	quit(1 if failures else 0)
+
+
+func _check_damaged_saves() -> void:
+	var defaults := CharacterParams.new()
+	for bad: Variant in [null, [1], {}, "tall", true, NAN, INF]:
+		var data := {}
+		for prop in defaults.to_dict():
+			data[prop] = bad
+		var p := CharacterParams.parse(data)
+		_check(p != null and p.to_dict() == defaults.to_dict(), "Damaged save with %s" % [bad])
+	var p := CharacterParams.parse({"height": 9, "build": -3.0, "skin": "oops", "hair_color": "112233"})
+	_check(p.height == 2.05 and p.build == 0.0 and p.skin == defaults.skin, "Save limits")
+	_check(p.beard_color == Color("112233"), "Beard follows hair")
+	var slot := "test_%d_%d" % [OS.get_process_id(), Time.get_ticks_usec()]
+	_check(PresetStore.save(slot, p) and PresetStore.load(slot).to_dict() == p.to_dict(), "Preset file")
+	var file := FileAccess.open(PresetStore.slot_path(slot), FileAccess.WRITE)
+	file.store_string("[1, 2]")
+	file.close()
+	_check(PresetStore.exists(slot) and PresetStore.load(slot) == null, "Unreadable preset")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(PresetStore.slot_path(slot)))
+
+
+func _press(ui: CreatorUI, code: Key, ctrl := false, shift := false) -> void:
+	var event := InputEventKey.new()
+	event.keycode = code
+	event.pressed = true
+	event.ctrl_pressed = ctrl
+	event.shift_pressed = shift
+	ui._unhandled_key_input(event)
+
+
+func _check_history(ui: CreatorUI, avatar: Character) -> void:
+	_check(ui._history.is_empty() and ui._undo_buttons[0].disabled, "Startup created an undo step")
+	var start := ui.get_params().to_dict()
+	for code in [KEY_Z, KEY_X, KEY_C]:
+		_press(ui, code, true)
+		_check(avatar.is_playing("idle"), "Ctrl shortcut played a kick")
+	_press(ui, KEY_Z)
+	_check(avatar.is_playing("low_kick"), "Kick shortcut")
+	for i in 10:
+		ui._sliders.height.value = 1.5 + i * 0.02
+	_check(ui._history.size() == 1, "One drag is one undo step")
+	ui._sliders.build.value = 0.8
+	ui._cycle("hat", 1)
+	ui._cycle("hat", 1)
+	_check(ui._history.size() == 4, "Separate edits need separate steps")
+	for i in 4:
+		_press(ui, KEY_Z, true)
+	_check(ui.get_params().to_dict() == start and ui._sliders.height.value == 1.78, "Undo to start")
+	_press(ui, KEY_Y, true)
+	_press(ui, KEY_Z, true, true)
+	_check(ui.get_params().build == 0.8 and ui._future.size() == 2, "Redo")
+	ui._randomize()
+	_check(ui._future.is_empty() and ui._redo_buttons[1].disabled, "New edit clears redo")
+	var random := ui.get_params()
+	ui._reset_face()
+	ui._reset()
+	_check(ui.get_params().to_dict() == start, "Reset")
+	ui._step_history(false)
+	ui._step_history(false)
+	_check(ui.get_params().to_dict() == random.to_dict(), "Undo face reset")
+	_check(ui.get_params().skin == random.skin and avatar.get_params().hat == random.hat, "Undo reaches the avatar")
+
+
+## Opens the saved file, rather than only packing the scene in memory.
+func _check_export(ui: CreatorUI) -> void:
+	ui._export_scene()
+	var path: String = ui._export_folder.get_meta("path", "")
+	_check(ui._export_folder.visible and FileAccess.file_exists(path), "Export file")
+	var packed := ResourceLoader.load(path) as PackedScene
+	_check(packed != null, "Export does not load")
+	if packed != null:
+		var avatar := packed.instantiate()
+		_check(avatar.get_script() == null and avatar.has_node(HEAD) and avatar.has_node("AnimationPlayer"), "Export contents")
+		avatar.free()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 
 
 func _check_hem(model: Node, player: AnimationPlayer) -> void:

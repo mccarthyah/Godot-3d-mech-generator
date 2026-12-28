@@ -84,6 +84,8 @@ machine.
 | Edit face / Face | Open the face editor and centre the camera on the head |
 | Hands / Feet | Inspect gloves or footwear up close |
 | Full body | Return to the whole character |
+| `Ctrl+Z` | Undo |
+| `Ctrl+Y` / `Ctrl+Shift+Z` | Redo |
 | `Esc` | Release the mouse (and close popups) |
 | `1` | Idle with breathing and a small shift in posture |
 | `2` | Wave once |
@@ -230,7 +232,8 @@ and dresses have fitted leggings. Sleeves adjust separately.
   Presets from before version 3 start with sneakers, bare hands and a clean
   shave. The initial beard colour comes from the saved hair colour.
 * **Export character (.tscn)** - packs the generated avatar into a scene file
-  under `user://` that can be placed in another project.
+  under `user://` that can be placed in another project. **Show export in
+  folder** opens its location. In a browser, the file downloads instead.
 
 ## Architecture
 
