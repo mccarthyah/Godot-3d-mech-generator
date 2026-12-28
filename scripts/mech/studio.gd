@@ -391,6 +391,14 @@ func _build_body(box: VBoxContainer) -> void:
 	dice_top.add_theme_font_size_override("font_size", 20)
 	box.add_child(dice_top)
 	dice_top.pressed.connect(_randomize)
+	var forms := HBoxContainer.new()
+	box.add_child(forms)
+	for title in ["Reroll vehicle", "Reroll spaceship"]:
+		var roll := Button.new()
+		roll.text = title
+		roll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		roll.pressed.connect(_reroll_form.bind(forms.get_child_count() == 0))
+		forms.add_child(roll)
 	var row := HBoxContainer.new()
 	box.add_child(row)
 	seed_input.placeholder_text = "Build seed"
@@ -420,9 +428,20 @@ func _build_body(box: VBoxContainer) -> void:
 			_schedule_refresh())
 
 
+func _reroll_form(vehicle: bool) -> void:
+	params.reroll_form(vehicle)
+	_sync_controls()
+	_scrub(0.0 if vehicle else Mech.Conversion.DURATION)
+
+
 func _build_style(box: VBoxContainer) -> void:
-	_label(box, "Frame and loadout")
 	for key in MechParams.STYLE_OPTIONS:
+		if key == "running_gear":
+			_label(box, "Vehicle")
+		elif key == "wings":
+			_label(box, "Spaceship")
+		elif key == "chassis":
+			_label(box, "Mech frame and loadout")
 		control_labels[key] = _label(box, "Head style" if key == "cab" else key.replace("_", " ").capitalize())
 		var option := OptionButton.new()
 		for title in MechParams.STYLE_OPTIONS[key]:
@@ -433,7 +452,13 @@ func _build_style(box: VBoxContainer) -> void:
 		controls[key] = option
 		option.item_selected.connect(func(index: int):
 			params.values[key] = index
-			_refresh())
+			if key in MechParams.VEHICLE_KEYS or key in MechParams.SHIP_KEYS:
+				params.values.seed = -1
+				seed_input.clear()
+				_refresh()
+				_scrub(0.0 if key in MechParams.VEHICLE_KEYS else Mech.Conversion.DURATION)
+			else:
+				_refresh())
 
 
 func _build_appearance(box: VBoxContainer) -> void:

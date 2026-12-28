@@ -18,6 +18,12 @@ const DEFAULTS := {
 	"bulk": 1.0,
 	"armor_scale": 1.0,
 	"chassis": 0,
+	"running_gear": 0,
+	"front_end": 0,
+	"roof": 0,
+	"wings": 0,
+	"nose": 0,
+	"engines": 0,
 	"cab": 0,
 	"sensor": 0,
 	"breastplate": 0,
@@ -43,7 +49,16 @@ const DEFAULTS := {
 	"seed": -1,
 }
 
+const VEHICLE_KEYS := ["running_gear", "front_end", "roof"]
+const SHIP_KEYS := ["wings", "nose", "engines"]
+
 const STYLE_OPTIONS := {
+	"running_gear": ["Road wheels", "Oversized off-road wheels", "Six-wheel drive", "Armoured tracks"],
+	"front_end": ["Sport bumper", "Brush guard", "Plough blade"],
+	"roof": ["Low canopy", "Rally lights", "Twin turret"],
+	"wings": ["Delta", "Forward sweep", "Gull wings", "Split wings"],
+	"nose": ["Needle", "Twin prongs", "Armoured prow"],
+	"engines": ["Twin drives", "Wing pods", "Quad boosters"],
 	"chassis": ["Biped", "Reverse joint", "Quad walker", "Hex walker", "Tracks"],
 	"cab": ["Helmet", "Panoramic cockpit", "Cyclops sensor"],
 	"sensor": ["Standard helmet", "Recon antenna", "Twin aerials", "Armoured brow"],
@@ -198,6 +213,22 @@ func randomize_look(seed_value: int = -1) -> void:
 	if PRESETS[design].name in ["Guardian", "Striker"]:
 		values.missiles = rng.randi_range(0, 2)
 	values.visor = int(rng.randf() < 0.12)
+	# Draw these last to preserve the original mech and paint for a given seed.
+	for key in VEHICLE_KEYS + SHIP_KEYS:
+		values[key] = rng.randi_range(0, STYLE_OPTIONS[key].size() - 1)
+
+
+func reroll_form(vehicle: bool) -> void:
+	var keys := VEHICLE_KEYS if vehicle else SHIP_KEYS
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	for key in keys:
+		var count: int = STYLE_OPTIONS[key].size()
+		# Always change the primary silhouette on a single-form roll.
+		var step := rng.randi_range(1 if key == keys[0] else 0, count - 1)
+		values[key] = (int(values[key]) + step) % count
+	# A customised build is saved in a slot, not reproduced by the old seed.
+	values.seed = -1
 
 
 func _jitter(color: Color, rng: RandomNumberGenerator, shift: float) -> Color:

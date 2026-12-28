@@ -40,6 +40,8 @@ func _run() -> void:
 	p.reset()
 	_check(p.load_slot(slot), "Load")
 	_check(p.delete_slot(slot), "Clean up")
+	for key in Params.VEHICLE_KEYS + Params.SHIP_KEYS:
+		_check(p.values[key] == roll[key], "Form changed on load: " + key)
 	for role in Params.COLOUR_ROLES:
 		_check(p.values[role] == roll[role], "Colour changed on load: " + role)
 	p.from_dict({"blue": "(0.2, 0.4, 0.7, 1.0)"})
@@ -77,12 +79,18 @@ func _run() -> void:
 	await _check_gaits(mech)
 	await _check_hands(mech)
 	await _check_conversion(mech)
+	_check_form_rolls()
+	await _check_form_geometry(mech)
 	_check_controls()
 	mech.free()
 
 	var exporter := Exporter.new()
 	root.add_child(exporter)
 	p.apply_preset(6)
+	p.values.running_gear = 2
+	p.values.roof = 2
+	p.values.wings = 3
+	p.values.engines = 2
 	var path := "user://" + slot + ".glb"
 	_check(exporter.export_model(p.to_dict(), path, Builder.CLIPS) == OK, "GLB export")
 	var state := GLTFState.new()
@@ -92,7 +100,7 @@ func _run() -> void:
 	var nodes := {}
 	for joint in state.json.skins[0].joints:
 		nodes[state.json.nodes[joint].name] = joint
-	for name in ["Pad5", "WingL", "WingR", "FrontL", "RearR", "Nose"]:
+	for name in ["Pad5", "WingL", "WingR", "FrontL", "RearR", "Nose", "MiddleR", "RoofKit", "LowerWingL", "BoosterR"]:
 		_check(nodes.has(name), "GLB missing " + name)
 	var deployed := false
 	for clip in state.json.animations:
@@ -105,6 +113,55 @@ func _run() -> void:
 	exporter.free()
 	print("Mech generation checks: %d failures" % failures)
 	quit(int(failures > 0))
+
+
+func _check_form_rolls() -> void:
+	var params := Params.new()
+	var vehicles := {}
+	var ships := {}
+	for seed_value in 512:
+		params.randomize_look(seed_value)
+		var p := params.values
+		vehicles[Vector3i(p.running_gear, p.front_end, p.roof)] = true
+		ships[Vector3i(p.wings, p.nose, p.engines)] = true
+	_check(vehicles.size() == 36 and ships.size() == 36, "Seeded form variety")
+	for vehicle in [true, false]:
+		var before := params.to_dict()
+		var keys := Params.VEHICLE_KEYS if vehicle else Params.SHIP_KEYS
+		params.reroll_form(vehicle)
+		_check(before[keys[0]] != params.values[keys[0]], "Reroll must change silhouette")
+		for key in before:
+			if key != "seed" and key not in keys:
+				_check(before[key] == params.values[key], "Reroll changed " + key)
+
+
+func _check_form_geometry(mech: Builder) -> void:
+	var clip := Builder.Conversion.CLIP
+	for style in 4:
+		mech.rebuild({"running_gear": style, "front_end": style % 3, "roof": style % 3,
+			"wings": style, "nose": style % 3, "engines": style % 3})
+		var rig := mech.skeleton
+		mech.sample_export_pose(clip, 0.0)
+		var wheel := rig.get_bone_global_pose(rig.find_bone("FrontR"))
+		# Front wheel radius is 0.62 in road space, packed to 78% at rest.
+		_check(absf(wheel.origin.y - wheel.basis.y.length() * 0.62 * 0.78) < 0.001, "Wheel contact")
+		if style == 2:
+			_check(rig.find_bone("MiddleR") >= 0, "Third axle")
+		if style == 3:
+			_check(rig.find_bone("TracksL") >= 0, "Road tracks")
+		mech.sample_export_pose(clip, Builder.Conversion.DURATION)
+		var wing := rig.get_bone_global_pose(rig.find_bone("WingR"))
+		var hinge := rig.get_bone_global_rest(rig.find_bone("WingR")).origin
+		var light := mech.find_child("Wing light2", true, false) as MeshInstance3D
+		var tip := wing * (light.get_aabb().get_center() - hinge)
+		_check(tip.x > 2.4, "Wing did not extend")
+		if style == 1:
+			_check(tip.z > 0.5, "Forward sweep")
+		if style == 2:
+			_check(tip.y > 3, "Gull wing height")
+		if style == 3:
+			_check(rig.find_bone("LowerWingL") >= 0, "Split wings")
+		await process_frame
 
 
 func _check_conversion(mech: Builder) -> void:
@@ -161,6 +218,13 @@ func _check_controls() -> void:
 	studio.form_buttons[1].pressed.emit()
 	studio._process(2)
 	_check(studio.mech.motion == "Idle", "Mech button returns to idle")
+	studio._reroll_form(true)
+	var vehicle: Dictionary = studio.params.to_dict()
+	_check(studio.playhead == 0 and vehicle.running_gear != 0, "Inspect vehicle reroll")
+	studio._reroll_form(false)
+	_check(studio.playhead == 6 and studio.params.values.wings != 0, "Inspect spaceship reroll")
+	studio._restore_history(false)
+	_check(studio.params.values == vehicle, "Undo spaceship reroll")
 	studio.free()
 
 

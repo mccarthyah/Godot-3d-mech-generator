@@ -29,6 +29,7 @@ func build(frame: Chassis, p: Dictionary) -> void:
 		_side_modules(side, sign_x)
 		_arm(side, sign_x, sign_x < 0 and int(p.get("gun", 1)) != 0)
 	_lower_body()
+	_configure_forms(p)
 	# Keep the flight hardware folded against the spine at bind time.
 	for item: MeshInstance3D in rig.find_children("*", "MeshInstance3D", true, false):
 		var bind: int = item.mesh.surface_get_arrays(0)[Mesh.ARRAY_BONES][0]
@@ -51,8 +52,161 @@ func _dock(bone: String, vehicle: Transform3D, ship: Transform3D, start: float, 
 func _module(bone: String, rest: Transform3D, vehicle: Transform3D, ship: Transform3D, start: float, finish: float) -> void:
 	chassis._bone(bone, "Chest", rest.origin)
 	packed[bone] = rest
-	var unpack := Transform3D(rest.basis.inverse(), Vector3.ZERO)
+	var unpack := _unpack(bone)
 	_dock(bone, vehicle * unpack, ship * unpack, start, finish)
+
+
+func _configure_forms(p: Dictionary) -> void:
+	var gear := int(p.get("running_gear", 0))
+	_road_equipment(int(p.get("front_end", 0)), int(p.get("roof", 0)))
+	if gear == 1:
+		# Match the increase in tyre radius before placing the wheels.
+		for bone in road:
+			road[bone].origin.y += 0.24
+	_ship_nose(int(p.get("nose", 0)))
+	for s in [-1, 1]:
+		var side := "L" if s < 0 else "R"
+		_running_gear(side, s, gear)
+		_ship_equipment(side, s, int(p.get("wings", 0)), int(p.get("engines", 0)))
+
+
+func _unpack(bone: String) -> Transform3D:
+	return Transform3D(packed[bone].basis.inverse(), Vector3.ZERO)
+
+
+## Optional hardware folds into the torso. Give it a separate bone so
+## its deployed shape never changes the other endpoint of the timeline.
+func _accessory(name: String, target: Transform3D, vehicle: bool, axle := false) -> Vector3:
+	var pivot := Vector3(0, 3.15, -0.1)
+	var stowed := _pose(pivot, Vector3.ZERO, 0.17)
+	var inactive := _pose(Vector3(0, 2.08 if vehicle else 0.9, 0), Vector3.ZERO, 0.17)
+	_module(name, stowed, target if vehicle else inactive, inactive if vehicle else target, 0.36, 0.95)
+	if axle:
+		windows[name] = windows.FrontL
+	return pivot
+
+
+func _road_equipment(front: int, roof: int) -> void:
+	if front != 0:
+		var point := _accessory("Bumper", _pose(Vector3(0, 0.65, 2.52)), true)
+		if front == 1:
+			kit.piece("Crossbar", "Bumper", "steel", point, Vector3(2.94, 0.18, 0.22))
+			kit.piece("Guard rail", "Bumper", "dark", point + Vector3.UP * 0.51, Vector3(1.23, 0.12, 0.14))
+			for s in [-1, 1]:
+				var mount: Vector3 = point + Vector3.RIGHT * s * 0.51
+				kit.piece("Guard post", "Bumper", "dark", mount + Vector3.UP * 0.19, Vector3(0.14, 0.79, 0.17))
+				kit.piece("Bumper mount", "Bumper", "dark", mount + Vector3.FORWARD * 0.24, Vector3(0.21, 0.23, 0.5))
+				kit.piece("Fog lamp", "Bumper", "glow", point + Vector3(s * 1.18, 0, 0.13), Vector3(0.37, 0.13, 0.07))
+		else:
+			kit.fairing("Plough", "Bumper", "yellow", point + Vector3(0, 0, -0.21), point + Vector3(0, -0.43, 0.35), Vector2(3.31, 0.95), Vector2(3.72, 0.12))
+			kit.piece("Blade edge", "Bumper", "steel", point + Vector3(0, -0.43, 0.36), Vector3(3.8, 0.17, 0.16))
+			for s in [-1, 1]:
+				kit.piece("Blade mount", "Bumper", "black", point + Vector3(s * 0.78, 0, -0.39), Vector3(0.23, 0.46, 0.53))
+				kit.beam("Blade brace", "Bumper", "dark", point + Vector3(s * 1.13, 0.48, -0.21), point + Vector3(s * 1.25, -0.36, 0.38), 0.13)
+	if roof != 0:
+		var top := _accessory("RoofKit", _pose(Vector3(0, 1.91, -0.43)), true)
+		kit.piece("Roof base", "RoofKit", "dark", top, Vector3(1.43, 0.18, 0.51))
+		if roof == 1:
+			for i in 4:
+				var lamp := top + Vector3((i - 1.5) * 0.36, 0.18, 0.02)
+				kit.piece("Rally housing", "RoofKit", "steel", lamp, Vector3(0.32, 0.32, 0.28))
+				kit.piece("Rally light", "RoofKit", "glow", lamp + Vector3.BACK * 0.14, Vector3(0.23, 0.22, 0.06))
+		else:
+			kit.piece("Turret", "RoofKit", "blue", top + Vector3.UP * 0.27, Vector3(1.31, 0.54, 1.05))
+			for s in [-1, 1]:
+				var barrel := top + Vector3(s * 0.36, 0.3, 1.09)
+				kit.piece("Turret barrel", "RoofKit", "steel", barrel, Vector3(0.23, 0.23, 1.46))
+				kit.piece("Muzzle brake", "RoofKit", "dark", barrel + Vector3.BACK * 0.68, Vector3(0.32, 0.32, 0.44))
+				kit.piece("Bore", "RoofKit", "black", barrel + Vector3.BACK * 0.91, Vector3(0.18, 0.18, 0.03))
+
+
+func _running_gear(side: String, s: int, kind: int) -> void:
+	if kind == 0:
+		return
+	var radius := 0.86 if kind == 1 else 0.55
+	var width := 1.84 if kind == 1 else 1.68
+	for axle in [-1, 1]:
+		var tire := ("Front" if axle > 0 else "Rear") + side
+		var span := 1.33 if kind == 3 else 1.53
+		road[tire] = _pose(Vector3(s * width, radius, axle * span), Vector3.ZERO, radius / 0.62) * _unpack(tire)
+	if kind == 1:
+		# Fold the wheel arches on the same schedule as the tyres.
+		var arch := "Fender" + side
+		var center := _accessory(arch, _pose(Vector3(s * width, 1.79, 0)), true, true)
+		for axle in [-1, 1]:
+			kit.piece("Fender", arch, "blue", center + Vector3(0, 0, axle * 1.53), Vector3(0.95, 0.2, 1.38))
+			kit.piece("Arch support", arch, "dark", center + Vector3(-s * 0.44, -0.14, axle * 1.53), Vector3(0.54, 0.32, 0.52))
+	elif kind == 2:
+		var middle := "Middle" + side
+		var hub := _accessory(middle, _pose(Vector3(s * width, radius, 0)), true, true)
+		kit.hub(middle, "black", hub, Vector3(0.52, radius * 2, radius * 2))
+		kit.hub(middle, "steel", hub + Vector3.RIGHT * s * 0.26, Vector3(0.12, 0.78, 0.78))
+		kit.hub(middle, "dark", hub + Vector3.RIGHT * s * 0.32, Vector3(0.08, 0.62, 0.62))
+		kit.hub(middle, "yellow", hub + Vector3.RIGHT * s * 0.36, Vector3(0.09, 0.34, 0.34))
+		kit.piece("Axle beam", middle, "dark", hub + Vector3(-s * 0.31, 0.17, 0), Vector3(0.37, 0.41, 3.08))
+	else:
+		var belt := "Tracks" + side
+		var center := _accessory(belt, _pose(Vector3(s * width, 0.58, 0)), true, true)
+		kit.piece("Tread", belt, "black", center, Vector3(0.66, 1.16, 3.87))
+		kit.piece("Track skirt", belt, "blue", center + Vector3.UP * 0.61, Vector3(0.81, 0.24, 3.96))
+		for j in 2:
+			var hub := center + Vector3(s * 0.34, -0.09, (j - 0.5) * 0.85)
+			kit.hub(belt, "dark", hub, Vector3(0.09, 0.77, 0.77))
+			kit.hub(belt, "steel", hub + Vector3.RIGHT * s * 0.06, Vector3(0.06, 0.43, 0.43))
+		for j in 5:
+			kit.piece("Tread cleat", belt, "dark", center + Vector3(0, 0.21 * j - 0.44, 1.96), Vector3(0.67, 0.11, 0.09))
+
+
+func _ship_equipment(side: String, s: int, wings: int, engines: int) -> void:
+	var wing := "Wing" + side
+	var fin := "Fin" + side
+	var drive := "Drive" + side
+	match wings:
+		1:
+			flight[wing] = _pose(Vector3(s * 0.82, 2.15, -0.59), Vector3(0, -s * 1.16, s * 0.08)) * _unpack(wing)
+			flight[fin] = _pose(Vector3(s * 0.91, 2.45, -1.6), Vector3(0, 0, -s * 0.86)) * _unpack(fin)
+		2:
+			flight[wing] = _pose(Vector3(s * 0.81, 2.05, 0.31), Vector3(0, s * 0.29, s * 0.56)) * _unpack(wing)
+			flight[fin] = _pose(Vector3(s * 0.95, 2.46, -1.7), Vector3(0, 0, -s * 0.94), 0.78) * _unpack(fin)
+		3:
+			flight[wing] = _pose(Vector3(s * 0.76, 2.16, 0.14), Vector3(0, 0, s * 0.38)) * _unpack(wing)
+			var lower := "LowerWing" + side
+			var base := _accessory(lower, _pose(Vector3(s * 0.87, 1.92, -0.24), Vector3(0, -s * 0.52, -s * 0.38)), false)
+			kit.fairing("Lower airfoil", lower, "white", base + Vector3(s * 1.43, 0, -1.33), base + Vector3(s * 0.21, 0, 0.69), Vector2(3.02, 0.18), Vector2(0.57, 0.14))
+			kit.fairing("Lower edge", lower, "yellow", base + Vector3(s * 2.79, 0, -1.33), base + Vector3(s * 0.43, 0, 0.69), Vector2(0.32, 0.21), Vector2(0.17, 0.16))
+	if engines == 1:
+		# Place the drives along the wing's local span, including on swept wings.
+		var deployed: Transform3D = flight[wing] * Transform3D(packed[wing].basis, Vector3.ZERO)
+		var pod := deployed * Vector3(s * 2.04, 0.07, -0.93)
+		flight[drive] = _pose(pod, Vector3.ZERO, 0.9) * _unpack(drive)
+		flight[fin] = _pose(pod + Vector3(0, 0.31, -0.24), Vector3(0, 0, -s * 0.27), 0.72) * _unpack(fin)
+	elif engines == 2:
+		var extra := "Booster" + side
+		var base := _accessory(extra, _pose(Vector3(1.49 * s, 2.76, -1.13)), false)
+		kit.piece("Booster casing", extra, "white", base, Vector3(0.72, 0.72, 2.36))
+		kit.piece("Booster collar", extra, "yellow", base + Vector3.FORWARD * 0.81, Vector3(0.8, 0.8, 0.31))
+		kit.piece("Booster exhaust", extra, "dark", base + Vector3.FORWARD * 1.21, Vector3(0.65, 0.65, 0.25))
+		kit.piece("Booster jet", extra, "glow", base + Vector3.FORWARD * 1.35, Vector3(0.48, 0.48, 0.08))
+		kit.piece("Booster intake", extra, "black", base + Vector3.BACK * 1.18, Vector3(0.49, 0.49, 0.1))
+
+
+func _ship_nose(kind: int) -> void:
+	if kind == 0:
+		return
+	flight.Nose = _pose(Vector3(0, 2.0, 0.38), Vector3.ZERO, 0.56) * _unpack("Nose")
+	var base := _accessory("Bow", _pose(Vector3(0, 2.0, 1.61)), false)
+	if kind == 1:
+		for s in [-1, 1]:
+			var root := base + Vector3(s * 0.67, 0, 0)
+			var tip := base + Vector3(s * 1.03, -0.06, 2.23)
+			kit.fairing("Prong", "Bow", "white", root, tip, Vector2(0.81, 0.8), Vector2(0.32, 0.29))
+			kit.fairing("Prong trim", "Bow", "yellow", root + Vector3.UP * 0.4, tip + Vector3.UP * 0.14, Vector2(0.27, 0.06), Vector2(0.14, 0.04))
+			kit.piece("Beacon", "Bow", "glow", tip, Vector3(0.24, 0.18, 0.1))
+	else:
+		kit.fairing("Heavy prow", "Bow", "blue", base, base + Vector3(0, -0.15, 1.51), Vector2(2.31, 0.99), Vector2(1.65, 0.55))
+		kit.piece("Nose armour", "Bow", "yellow", base + Vector3(0, -0.14, 1.49), Vector3(1.8, 0.59, 0.3))
+		kit.piece("Sensor slit", "Bow", "black", base + Vector3(0, -0.14, 1.65), Vector3(1.48, 0.28, 0.07))
+		kit.piece("Scanner", "Bow", "glow", base + Vector3(0, -0.14, 1.7), Vector3(1.12, 0.11, 0.05))
 
 
 func _launchers(rack: int) -> void:
