@@ -53,7 +53,7 @@ var heading: Switcher
 var tools_button: Button
 var tools_open := false
 var page_picker: OptionButton
-var category_pages := {"Body": ["Body", "Attachments"], "Face": ["Face"], "Motion": ["Motion"], "Style": ["Appearance", "Effects"], "Presets": ["Generate", "Library", "Export"]}
+var category_pages := {"Body": ["Body", "Attachments"], "Face": ["Face"], "Motion": ["Motion"], "Style": ["Appearance", "Effects"], "Presets": ["Generate", "Library"], "Export": ["Export"]}
 var category_buttons: Dictionary = {}
 var active_category := "Body"
 var swatch_grids: Array[GridContainer] = []
@@ -318,6 +318,7 @@ func _build_ui() -> void:
 	
 	tools_button = Button.new()
 	tools_button.text = "Tools"
+	tools_button.custom_minimum_size.x = 72
 	header_bar.add_child(tools_button)
 	tools_grid = GridContainer.new()
 	tools_grid.columns = 2

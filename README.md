@@ -26,8 +26,9 @@ rigged mech, and prefixes global classes to avoid common game class names.
 ## Shooter exports and test arena
 
 All four studios share the [directional sprite exporter](addons/character_forge/README.md#directional-sprites-for-all-four-generators).
-Choose **Export 2D sprites** and the **Shooter** animation set. Alien Generator
-puts this button in **Files**. For agents, use the same roster for live
+Choose **Export 2D sprites** and the **Shooter** animation set. Mech and
+Creature Studios put sprite and GLB exports in **Export**. Alien Generator
+puts both in **Files**. For agents, use the same roster for live
 actors and sprite baking with the `--sprites` flag.
 
 ![Example export passes and directions for all four creators](docs/shooter-passes.png)

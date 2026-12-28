@@ -660,7 +660,6 @@ func _choose_export_path() -> void:
 		if not dialog.visible:
 			dialog.queue_free())
 	add_child(dialog)
-	_size_menu(dialog, ui_scale)
 	dialog.popup_centered()
 
 

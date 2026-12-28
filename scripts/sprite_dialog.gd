@@ -10,6 +10,9 @@ const SETS := {
 var kind := "character"
 var character: Character
 var _elevation: SpinBox
+var _elevation_label: Label
+var _subtitle: Label
+var _scroll: ScrollContainer
 var _layers: OptionButton
 var _options := [[]]
 const SIZES := [16, 24, 32, 48, 64, 96, 128, 192, 256, 384, 512]
@@ -39,8 +42,6 @@ func _ready() -> void:
 	exclusive = true
 	transient = true
 	unresizable = true
-	var available_size := Vector2i(get_parent().get_viewport().get_visible_rect().size)
-	size = Vector2i(mini(580, available_size.x - 16), mini(650, available_size.y - 16))
 	close_requested.connect(_close)
 	var background := ColorRect.new()
 	background.color = Color("111d30")
@@ -50,19 +51,19 @@ func _ready() -> void:
 	background.add_child(body)
 	body.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 12)
 	body.add_theme_constant_override("separation", 12)
-	_label(body, "Directional sprites", 24, Color.WHITE)
-	_label(body, "Transparent PNG sheets  /  Godot SpriteFrames  /  JSON", 15, ACCENT)
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	body.add_child(scroll)
+	_label(body, "Directional sprites", 21, Color.WHITE)
+	_subtitle = _label(body, "Transparent PNG sheets  /  Godot SpriteFrames  /  JSON", 15, ACCENT)
+	_scroll = ScrollContainer.new()
+	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	body.add_child(_scroll)
 	var content := VBoxContainer.new()
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(content)
+	content.add_theme_constant_override("separation", 12)
+	_scroll.add_child(content)
 	_settings = GridContainer.new()
-	_settings.columns = 1 if size.x < 500 else 2
-	_settings.add_theme_constant_override("h_separation", 28)
-	_settings.add_theme_constant_override("v_separation", 10)
+	_settings.add_theme_constant_override("h_separation", 20)
+	_settings.add_theme_constant_override("v_separation", 8)
 	content.add_child(_settings)
 	_build_sets()
 	sets["Shooter"] = Baker.Actor.actions(kind,values).values()
@@ -78,14 +79,16 @@ func _ready() -> void:
 	_custom.max_value = Baker.MAX_PIXELS
 	_custom.value = 96
 	_custom.suffix = "px"
-	_custom.custom_minimum_size.y = 56
+	_custom.custom_minimum_size.y = 44
 	_custom.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_custom.value_changed.connect(_describe.unbind(1))
 	_settings.add_child(_custom)
 	_fps = _choice("Frame rate", ["12 fps", "16 fps", "24 fps", "30 fps"], 2)
 	_angle = _choice("Camera angle", ["Level  /  0°", "Raised  /  20°", "Overhead  /  35°", "Custom…"], 1)
-	_label(_settings, "Elevation (0–90°)", 16, Color("d5dfef"))
+	_elevation_label = _label(_settings, "Elevation (0–90°)", 16, Color("d5dfef"))
 	_elevation = SpinBox.new()
+	_elevation.custom_minimum_size.y = 44
+	_elevation.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_elevation.max_value = 90
 	_elevation.value = 45
 	_elevation.suffix = "°"
@@ -104,6 +107,8 @@ func _ready() -> void:
 	if not OS.has_feature("web"):
 		_label(_settings, "Output folder", 16, Color("d5dfef"))
 		var folder_row := HBoxContainer.new()
+		folder_row.custom_minimum_size.y = 44
+		folder_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_settings.add_child(folder_row)
 		_folder = LineEdit.new()
 		_folder.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -111,14 +116,14 @@ func _ready() -> void:
 		var config := ConfigFile.new()
 		if config.load("user://export_settings.cfg") == OK:
 			_folder.text = str(config.get_value("export", "folder", _folder.text))
+		_folder.tooltip_text = _folder.text
+		_folder.text_changed.connect(func(path: String): _folder.tooltip_text = path)
 		folder_row.add_child(_folder)
 		var browse := Button.new()
 		browse.text = "Browse"
 		folder_row.add_child(browse)
 		browse.pressed.connect(_browse_folder)
 	_summary = _label(content, "", 15, Color("d5dfef"))
-	_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_summary.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_progress = ProgressBar.new()
 	_progress.custom_minimum_size.y = 8
 	_progress.show_percentage = false
@@ -140,14 +145,29 @@ func _ready() -> void:
 		_action.add_theme_stylebox_override(state, style)
 	_action.custom_minimum_size.y = 48
 	row.add_child(_action)
+	get_parent().get_viewport().size_changed.connect(_fit_window)
+	_fit_window()
 	_reset()
+
+
+func _fit_window() -> void:
+	# Leave room for the window title and borders when subwindows are embedded.
+	var room := Vector2i(get_parent().get_viewport().get_visible_rect().size)
+	size = (room - Vector2i(24, 72)).max(Vector2i.ONE).min(Vector2i(580, 650))
+	_settings.columns = 1 if size.x < 500 else 2
+	_subtitle.visible = size.x >= 460 and size.y >= 520
+	if visible and is_embedded():
+		position = (room - size) / 2
 
 
 func _label(parent: Control, text: String, font_size: int, color: Color) -> Label:
 	var label := Label.new()
 	label.text = text
-	label.add_theme_font_size_override("font_size", maxi(font_size, 18))
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.add_theme_font_size_override("font_size", font_size)
+	# Wrapping captions report a one-pixel minimum width to GridContainer.
+	# Keep them on one line and let the controls take the remaining width.
+	if parent != _settings:
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.add_theme_color_override("font_color", color)
 	parent.add_child(label)
 	return label
@@ -158,11 +178,11 @@ func _choice(caption: String, options: Array, initial: int) -> OptionButton:
 	var choice := OptionButton.new()
 	choice.fit_to_longest_item = false
 	choice.clip_text = true
-	choice.add_theme_font_size_override("font_size", 20)
-	choice.get_popup().add_theme_font_size_override("font_size", 20)
+	choice.add_theme_font_size_override("font_size", 17)
+	choice.get_popup().add_theme_font_size_override("font_size", 17)
 	choice.get_popup().add_theme_constant_override("v_separation", 16)
 	choice.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	choice.custom_minimum_size.y = 56
+	choice.custom_minimum_size.y = 44
 	for option in options:
 		choice.add_item(option)
 	choice.select(initial)
@@ -194,7 +214,9 @@ func _describe() -> void:
 	_custom_label.visible = _custom.visible
 	var pixels := _pixels()
 	var directions := _direction_count()
-	_elevation.editable = _angle.selected == 3 and not _job and _path.is_empty()
+	_elevation.visible = _angle.selected == 3
+	_elevation_label.visible = _elevation.visible
+	_elevation.editable = _elevation.visible and not _job and _path.is_empty()
 	if _job == null and _path.is_empty():
 		_action.disabled = false
 	var count := 0
@@ -221,6 +243,7 @@ func _reset() -> void:
 	_action.disabled = false
 	_back.text = "Close"
 	_progress.value = 0
+	_scroll.scroll_vertical = 0
 	_custom.editable = true
 	for child in _settings.get_children():
 		if child is OptionButton:
@@ -311,6 +334,7 @@ func _browse_folder() -> void:
 	add_child(dialog)
 	dialog.dir_selected.connect(func(path: String):
 		_folder.text = path
+		_folder.tooltip_text = path
 		dialog.queue_free())
 	dialog.canceled.connect(dialog.queue_free)
 	dialog.popup_centered_ratio(0.7)
