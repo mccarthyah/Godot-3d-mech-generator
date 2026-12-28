@@ -1,0 +1,281 @@
+{
+  "gpu": "Intel(R) UHD Graphics 630",
+  "platform": "Windows",
+  "renderer": "gl_compatibility",
+  "resolution": [
+    1152.0,
+    720.0
+  ],
+  "version": "4.7.2",
+  "warmup_frames": 12,
+  "summary": [
+    {
+      "enemies": 50,
+      "backend": "2d",
+      "median_fps": 110.0
+    },
+    {
+      "enemies": 50,
+      "backend": "3d",
+      "median_fps": 94.8
+    },
+    {
+      "enemies": 100,
+      "backend": "2d",
+      "median_fps": 112.5
+    },
+    {
+      "enemies": 100,
+      "backend": "3d",
+      "median_fps": 86.1
+    },
+    {
+      "enemies": 250,
+      "backend": "2d",
+      "median_fps": 89.4
+    },
+    {
+      "enemies": 250,
+      "backend": "3d",
+      "median_fps": 63.3
+    },
+    {
+      "enemies": 500,
+      "backend": "2d",
+      "median_fps": 70.0
+    },
+    {
+      "enemies": 500,
+      "backend": "3d",
+      "median_fps": 43.6
+    },
+    {
+      "enemies": 1000,
+      "backend": "2d",
+      "median_fps": 49.1
+    },
+    {
+      "enemies": 1000,
+      "backend": "3d",
+      "median_fps": 28.1
+    }
+  ],
+  "runs": [
+    [
+      {
+        "backend": "2d",
+        "enemies": 50,
+        "fps": 107.349120810701,
+        "frames": 120,
+        "ms": 9.3154
+      },
+      {
+        "backend": "3d",
+        "enemies": 50,
+        "fps": 92.0320210078427,
+        "frames": 120,
+        "ms": 10.8657833333333
+      },
+      {
+        "backend": "2d",
+        "enemies": 100,
+        "fps": 109.889908626541,
+        "frames": 120,
+        "ms": 9.10001666666667
+      },
+      {
+        "backend": "3d",
+        "enemies": 100,
+        "fps": 84.3501035397521,
+        "frames": 120,
+        "ms": 11.85535
+      },
+      {
+        "backend": "2d",
+        "enemies": 250,
+        "fps": 89.2600121839917,
+        "frames": 120,
+        "ms": 11.203225
+      },
+      {
+        "backend": "3d",
+        "enemies": 250,
+        "fps": 61.8613141508272,
+        "frames": 120,
+        "ms": 16.1651916666667
+      },
+      {
+        "backend": "2d",
+        "enemies": 500,
+        "fps": 69.1549780346501,
+        "frames": 120,
+        "ms": 14.460275
+      },
+      {
+        "backend": "3d",
+        "enemies": 500,
+        "fps": 42.5892413188042,
+        "frames": 120,
+        "ms": 23.4801083333333
+      },
+      {
+        "backend": "2d",
+        "enemies": 1000,
+        "fps": 48.0335850826898,
+        "frames": 120,
+        "ms": 20.8187666666667
+      },
+      {
+        "backend": "3d",
+        "enemies": 1000,
+        "fps": 27.8925115579595,
+        "frames": 120,
+        "ms": 35.8519166666667
+      }
+    ],
+    [
+      {
+        "backend": "2d",
+        "enemies": 50,
+        "fps": 110.047421267948,
+        "frames": 120,
+        "ms": 9.08699166666667
+      },
+      {
+        "backend": "3d",
+        "enemies": 50,
+        "fps": 94.7889760420863,
+        "frames": 120,
+        "ms": 10.54975
+      },
+      {
+        "backend": "2d",
+        "enemies": 100,
+        "fps": 112.806339716292,
+        "frames": 120,
+        "ms": 8.86475
+      },
+      {
+        "backend": "3d",
+        "enemies": 100,
+        "fps": 86.1090959190747,
+        "frames": 120,
+        "ms": 11.613175
+      },
+      {
+        "backend": "2d",
+        "enemies": 250,
+        "fps": 91.5111231770222,
+        "frames": 120,
+        "ms": 10.9276333333333
+      },
+      {
+        "backend": "3d",
+        "enemies": 250,
+        "fps": 63.2613436814834,
+        "frames": 120,
+        "ms": 15.8074416666667
+      },
+      {
+        "backend": "2d",
+        "enemies": 500,
+        "fps": 70.4492844407472,
+        "frames": 120,
+        "ms": 14.1946083333333
+      },
+      {
+        "backend": "3d",
+        "enemies": 500,
+        "fps": 43.6245612096218,
+        "frames": 120,
+        "ms": 22.9228666666667
+      },
+      {
+        "backend": "2d",
+        "enemies": 1000,
+        "fps": 49.0876246825667,
+        "frames": 120,
+        "ms": 20.3717333333333
+      },
+      {
+        "backend": "3d",
+        "enemies": 1000,
+        "fps": 28.7987259443642,
+        "frames": 120,
+        "ms": 34.7237583333333
+      }
+    ],
+    [
+      {
+        "backend": "2d",
+        "enemies": 50,
+        "fps": 111.603925110046,
+        "frames": 120,
+        "ms": 8.96025833333333
+      },
+      {
+        "backend": "3d",
+        "enemies": 50,
+        "fps": 95.9557835749287,
+        "frames": 120,
+        "ms": 10.4214666666667
+      },
+      {
+        "backend": "2d",
+        "enemies": 100,
+        "fps": 112.474447211524,
+        "frames": 120,
+        "ms": 8.89090833333333
+      },
+      {
+        "backend": "3d",
+        "enemies": 100,
+        "fps": 86.3355315318945,
+        "frames": 120,
+        "ms": 11.5827166666667
+      },
+      {
+        "backend": "2d",
+        "enemies": 250,
+        "fps": 89.3743571563165,
+        "frames": 120,
+        "ms": 11.1888916666667
+      },
+      {
+        "backend": "3d",
+        "enemies": 250,
+        "fps": 63.7302257059052,
+        "frames": 120,
+        "ms": 15.6911416666667
+      },
+      {
+        "backend": "2d",
+        "enemies": 500,
+        "fps": 70.0442387738056,
+        "frames": 120,
+        "ms": 14.2766916666667
+      },
+      {
+        "backend": "3d",
+        "enemies": 500,
+        "fps": 45.0867977214635,
+        "frames": 120,
+        "ms": 22.1794416666667
+      },
+      {
+        "backend": "2d",
+        "enemies": 1000,
+        "fps": 49.1353207205695,
+        "frames": 120,
+        "ms": 20.3519583333333
+      },
+      {
+        "backend": "3d",
+        "enemies": 1000,
+        "fps": 28.1409985974057,
+        "frames": 120,
+        "ms": 35.5353416666667
+      }
+    ]
+  ]
+}

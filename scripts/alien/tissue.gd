@@ -11,6 +11,7 @@ const PLATE := Vector4(0.16, 1.84, 0.92, 0.01)
 const SPIKE := Vector4(0.85, 1.0, 0.24, 0.008)
 const TUBE := Vector4(0.74, 1.15, 1.03, 0.68)
 static var mottling: ImageTexture
+var coarse := false
 var mats: Array[StandardMaterial3D] = []
 
 
@@ -59,6 +60,10 @@ func strand(parent: Node3D, a: Vector3, b: Vector3, r: float, kind: int,
 	var fine := r > 0.075
 	var sides := 32 if fine else 12
 	var steps := maxi(18 if fine else 9, ribs * 4)
+	# A cheaper silhouette for small actors in distant crowds.
+	if coarse:
+		sides = 6 if fine else 4
+		steps = 4 if fine else 2
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var axis := Vector3.RIGHT
@@ -101,4 +106,3 @@ func strand(parent: Node3D, a: Vector3, b: Vector3, r: float, kind: int,
 	part.name = mats[kind].resource_name
 	parent.add_child(part, true)
 	return part
-

@@ -1,6 +1,7 @@
 @tool
 extends RefCounted
 ## Public entry point for editor tools, agents and game scripts.
+const SpriteBaker = preload("sprite_baker.gd")
 const Actor = preload("actor.gd")
 const Catalog = preload("catalog.gd")
 
@@ -54,4 +55,3 @@ static func save_scene(spec: Dictionary, path: String, overwrite := false) -> Er
 	if result != OK:
 		return result
 	return ResourceSaver.save(packed,path)
-

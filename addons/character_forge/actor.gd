@@ -99,6 +99,19 @@ static func resolve(spec: Dictionary) -> Dictionary:
 	return result
 
 
+static func actions(kind: String, design: Dictionary) -> Dictionary:
+	var aliases := {"idle":"Idle","move":"Walk","attack":"Attack"}
+	match kind:
+		"character": aliases = {"idle":"idle","move":"walk","attack":"jab"}
+		"mech": aliases.attack = "Shoot" if design.gun else "Punch"
+		"alien":
+			aliases.move = "Travel"
+			aliases.attack = "Strike"
+		"creature":
+			aliases.move = {6:"Slither",7:"Swim"}.get(design.archetype,"Walk")
+	return aliases
+
+
 func clips() -> Array:
 	match recipe.kind:
 		"character": return Human.Motion.DURATIONS.keys()
@@ -112,15 +125,7 @@ func clips() -> Array:
 func play(action: String) -> bool:
 	if not model:
 		return false
-	var aliases := {"idle":"Idle","move":"Walk","attack":"Attack"}
-	match recipe.kind:
-		"character": aliases = {"idle":"idle","move":"walk","attack":"jab"}
-		"mech": aliases.attack = "Shoot" if appearance.gun else "Punch"
-		"alien":
-			aliases.move = "Travel"
-			aliases.attack = "Strike"
-		"creature":
-			aliases.move = {6:"Slither",7:"Swim"}.get(appearance.archetype,"Walk")
+	var aliases := actions(recipe.kind, appearance)
 	var clip: String = aliases.get(action,action)
 	if clip not in clips():
 		return false

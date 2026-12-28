@@ -45,7 +45,7 @@ def build(output: Path) -> None:
     output.parent.mkdir(parents=True, exist_ok=True)
     with ZipFile(output, "w", ZIP_DEFLATED) as archive:
         for file in sorted((ROOT / ADDON).iterdir()):
-            if file.is_file() and file.suffix in (".gd", ".cfg", ".md", ".json", ".uid", ".tscn"):
+            if file.is_file() and file.suffix in (".gd", ".cfg", ".md", ".json", ".uid", ".tscn", ".gdshader"):
                 archive.writestr(ADDON + file.name, portable(file))
         for file in runtime:
             archive.writestr(RUNTIME + file.relative_to(ROOT).as_posix(), portable(file))
@@ -54,4 +54,3 @@ def build(output: Path) -> None:
 
 if __name__ == "__main__":
     build(Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "build/CharacterForge.zip")
-

@@ -46,11 +46,12 @@ func _part(node: Node3D, a: Vector3, b: Vector3, r: float, kind: int,
 	return skin.strand(node, a, b, r, kind, bend, depth, profile, ribs)
 
 
-func build(values: Dictionary) -> void:
+func build(values: Dictionary, coarse := false) -> void:
 	v = values.duplicate(true)
 	form = v.form
 	mass = v.mass
 	skin = Tissue.new(v.colors)
+	skin.coarse = coarse
 	scale = Vector3.ONE * v.scale
 	root_height = [1.06, 0.79, 0.88, 0.2][form]
 	if form != SERPENT:
@@ -406,4 +407,3 @@ func export_glb(path: String) -> Error:
 		result = doc.write_to_filesystem(state,path)
 	player.free()
 	return result
-

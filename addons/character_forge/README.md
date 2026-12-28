@@ -135,3 +135,118 @@ func _ready() -> void:
   to the game's controller.
 * `actor.take_damage(amount)` emits `health_changed(current)` and emits
   `defeated` once at zero health. The game controls what happens next.
+
+## Directional sprites for all four generators
+
+In the studio choose **Export 2D sprites**. Aliens have this option under
+**Files**. Use **Shooter** for idle, move and attack. Select 8, 16 or 32
+directions and a camera preset or custom elevation from 0° to 90°. The camera
+is orthographic. For a first pass try 128 px, 12 fps and 35° with colour only.
+
+### Batch workflow for agents
+
+Run these commands after import. The first checks every item without drawing.
+The second needs a real graphics driver. It creates one ZIP per actor ID.
+Choose a new directory for each run. Existing archives are protected.
+
+```sh
+godot --headless --script res://addons/character_forge/generate.gd -- res://addons/character_forge/roster.json --check --sprites res://addons/character_forge/sprites.json
+godot --script res://addons/character_forge/generate.gd -- res://addons/character_forge/roster.json res://bakes --sprites res://addons/character_forge/sprites.json
+```
+
+The same actor recipe works with the live API and the sprite baker. A script
+can await a single job and connect its progress signal. Set `job.cancelled`
+to stop and discard a partial ZIP. Reuse the node only after completion.
+
+```gdscript
+const Forge = preload("res://addons/character_forge/api.gd")
+
+func bake_guard() -> Error:
+    var job := Forge.SpriteBaker.new()
+    add_child(job)
+    var actor := {"id":"Guard","kind":"character","role":"enemy","preset":"Warden"}
+    var options := {"pixels":128,"pitch":41,"directions":32,"fps":12,
+        "actions":["move","attack"],"passes":["upper","lower","normal"]}
+    var error := await job.bake_recipe(actor,"user://Guard.zip",options)
+    job.queue_free()
+    return error
+```
+
+* `pixels` accepts 16–512, `pitch` accepts 0–90 whole degrees,
+  `directions` accepts 8, 16 or 32 and `fps` accepts 12, 16, 24 or 30.
+* `actions` accepts the common names or native clip names. An unarmed mech
+  attacks with Punch. Humans use jab. For the transformation sequence use
+  the mech form and the native Vehicle to Mech to Spaceship clip.
+* `passes` defaults to an empty array. Colour is always included. Each extra
+  pass adds a full set of sheets. A single 4096² RGBA sheet uses 64 MiB before
+  mipmaps. Check the page count before requesting all clips at 32 angles.
+* `upper` and `lower` isolate visible geometry for humans, mechs, bipedal
+  aliens and insectoids. Use whole bodies for creatures, serpents and quadrupeds.
+  Draw the legs first. Offset the torso by lower waist minus upper waist.
+  This approximates layer order. Capes, shields and crossed limbs can overlap
+  incorrectly at some angles. Full-body colour retains the original depth test.
+* `normal` provides view-space geometric normals and `lit_frames.tres` with
+  CanvasTextures. Assign it to an AnimatedSprite2D and add a PointLight2D.
+  The colour render already includes studio illumination. `emission` isolates
+  enabled standard-material emission colours. Custom shader effects and fine
+  texture details are omitted from the auxiliary passes.
+* `damaged` adds a matching colour set with darkened rough materials and
+  orange warning lights. It removes selected exterior mech panels and human
+  thigh plates. Switch frames at a health threshold in your game.
+* `shadow` is an opaque black ground projection. Set opacity in-game.
+  Very low views use a 10° minimum for the shadow. `mask` groups warm, cool
+  and neutral materials into red, green and blue. `depth` encodes near as white
+  and far as black with the root at 0.5.
+
+### ZIP and playback contract
+
+Extract to an empty folder in a Godot project. The generated kind scene
+contains an AnimatedSprite2D. The optional `body.tscn` wraps it in a floating
+CharacterBody2D with a circular ground collider. Adjust its radius for
+wide actors. Extra layers have their own `<layer>_frames.tres`.
+
+`animations.json` version 2 records the actor kind, projection, pitch,
+`pixels_per_unit`, `collision` in metres, `anchor` in pixels from the top left,
+and an `actions` map from common names to animation stems. The `recipe` field
+holds the validated input on API and CLI jobs. Studio jobs use the current
+edited appearance and leave this field empty. Read `directions` in order
+from south towards east. Each animation stores its original name in the
+dictionary key. `sockets[clip][direction][frame]` holds two pixel pairs for
+the named attachment and waist. Subtract `anchor` for an origin-relative
+offset. Attachments use the human right hand, mech muzzle or wrist, alien
+cranium or creature head. The latter two are suggested equipment origins.
+
+For direct ZIP playback, load `sprite_set.gd` once per design and call
+`open(path, ["upper","lower"])`. Then call
+`sample("move", facing, seconds, "upper", 32)` or use 16 for the lower body.
+The requested count must divide the baked count. The result contains texture,
+region, origin, socket and waist. See `arena.gd` for drawing and `atlas.gd`
+for page selection. Importing the PNGs and resources also works without Forge.
+
+## Arena comparison
+
+Open `res://addons/character_forge/arena.tscn` and press F6. Keep `roster.json`
+available in exported builds. The first run bakes two movement sets in
+`user://forge_arena_v2_*.zip`. Change the cache name after editing the demo
+recipes. Use WASD, mouse aim, left click to fire, wheel zoom, Tab to switch
+renderer, R to restart, 1–5 for crowds and B to benchmark. Touch controls use
+left drag to move and right drag to fire. Tap the left or right half of the
+top bar for renderer or benchmark.
+
+The demo shares a seeded planar simulation, pursuit, hitscan, health and
+respawning. It uses the Pilot and Hunter sample recipes. The player has
+16-direction legs and a 32-direction torso in 2D. The crowd shares eight
+directions. The 3D player uses a live rig. The 3D swarm uses a lower-detail
+alien mesh, one sampled pose per animation frame and MultiMesh instancing.
+Both crowds share an animation clock. The weapon is drawn as a simple overlay.
+This is a rendering and combat prototype with no obstacles or navigation.
+
+```sh
+godot --rendering-method gl_compatibility --disable-vsync --resolution 1152x720 res://addons/character_forge/arena.tscn -- --benchmark
+```
+
+Each case restarts with the same seed and scripted inputs, warms up for
+12 frames and measures 120 frames at one simulation step per render.
+The test covers 50, 100, 250, 500 and 1,000 active enemies. Some can be
+outside the viewport. Read the JSON path printed on completion. This excludes
+initial baking and loading. Test on the target hardware before setting budgets.

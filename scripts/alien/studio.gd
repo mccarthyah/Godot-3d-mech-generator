@@ -411,6 +411,7 @@ func _build_ui() -> void:
 	var slots := _row(files)
 	_button(slots,"Save design",_save)
 	_button(slots,"Load design",_load_design)
+	_button(files,"Export 2D sprites…",_sprites)
 	_button(files,"Export animated GLB",_choose_path)
 	message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	files.add_child(message)
@@ -591,3 +592,15 @@ func _export(path: String) -> Error:
 	message.text = "Saved "+path.get_file() if err == OK else "Export failed. "+error_string(err)
 	return err
 
+
+func _sprites() -> void:
+	var dialog := preload("res://scripts/sprite_dialog.gd").new()
+	dialog.kind = "alien"
+	dialog.values = values.duplicate(true)
+	dialog.sets = {"All animations":Alien.CLIPS.keys(),"Travel only":["Travel"],"Idle only":["Idle"],"Strike only":["Strike"]}
+	dialog.visible = false
+	add_child(dialog)
+	dialog.visibility_changed.connect(func():
+		if not dialog.visible:
+			dialog.queue_free())
+	dialog.popup_centered()

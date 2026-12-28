@@ -23,6 +23,43 @@ and extract `build/CharacterForge.zip` at the destination project root.
 The packager bundles the runtime scripts, texture maps, fur shader and
 rigged mech, and prefixes global classes to avoid common game class names.
 
+## Shooter exports and test arena
+
+All four studios share the [directional sprite exporter](addons/character_forge/README.md#directional-sprites-for-all-four-generators).
+Choose **Export 2D sprites** and the **Shooter** animation set. Alien Generator
+puts this button in **Files**. For agents, use the same roster for live
+actors and sprite baking with the `--sprites` flag.
+
+![Example export passes and directions for all four creators](docs/shooter-passes.png)
+
+The top row shows colour, torso, legs, normal, emission, material mask, shadow
+and depth. The other rows show eight facings of the mech, creature and alien.
+
+Open [arena.tscn](addons/character_forge/arena.tscn) with F6 to compare both
+renderers. The first launch renders and caches the sprite sets. Use WASD,
+mouse aim and fire, wheel zoom, Tab to change view and B to run benchmarks.
+[The arena guide](addons/character_forge/README.md#arena-comparison) includes
+the test command, touch controls and the limits of this prototype.
+
+| 2D sprites | 3D instancing |
+| --- | --- |
+| ![Sprite view](docs/arena-2d.png) | ![3D view](docs/arena-3d.png) |
+
+Median FPS over three Windows runs on an Intel UHD 630 at 1152 × 720 with
+Godot 4.7.2, the Compatibility renderer and VSync off.
+
+| Active enemies | 2D sprites | 3D with crowd LOD |
+| ---: | ---: | ---: |
+| 50 | 110.0 | 94.8 |
+| 100 | 112.5 | 86.1 |
+| 250 | 89.4 | 63.3 |
+| 500 | 70.0 | 43.6 |
+| 1,000 | 49.1 | 28.1 |
+
+[Raw results](docs/arena-benchmark.json) include each run. These short tests
+measure the current implementations, including simulation and rendering.
+Mobile performance and sustained thermal behaviour still need device testing.
+
 ## Mech Studio
 
 Press **Play** to open `res://scenes/mech_studio.tscn`.
@@ -158,7 +195,7 @@ Use the front view to compare the pivot, reach and height of each side kick.
 
 [Compare the eight poses](docs/fight-poses.png) - [See the controls](docs/fight-controls.png)
 
-## Eight-direction 2D sprites
+## Directional 2D sprites
 
 ![One second of walking in all eight directions at 24 fps](docs/eight-directions.webp)
 
@@ -167,7 +204,7 @@ Use the front view to compare the pivot, reach and height of each side kick.
    96 × 96 pixels, 24 fps and the 20° raised view. The camera angle and framing
    stay fixed throughout the set, independent of the 3D preview.
 3. Choose **Export ZIP**. When the render finishes, choose **Show ZIP in folder**
-   on desktop or **Download ZIP** on the web. Desktop ZIPs are saved in `user://`.
+   on desktop or **Download ZIP** on the web. On desktop, choose a folder or use the default `user://`.
 4. Extract each ZIP to a separate folder inside your Godot project. After the
    PNGs import, instance `character.tscn` or use `frames.tres` on an existing
    AnimatedSprite2D. Keep the files together. The scene already positions the
@@ -178,8 +215,8 @@ padding. Choose a preset or select **Custom** to enter any whole number from
 16 to 512 pixels. The dialog shows the PNG count and largest sheet dimensions
 before export. Resolution and frame rate are independent.
 
-The full set contains 13 actions in eight directions. Each walk loop includes
-both footfalls. At 24 fps it uses 24 frames per direction and 192 frames total.
+The full set contains 13 actions in 8, 16 or 32 directions. Each walk loop includes
+both footfalls. With eight directions at 24 fps it uses 24 frames per direction and 192 frames total.
 The loop wraps directly to the first pose. One-shot actions include their final
 pose and stop there. In your game, use `animation_finished` to return to idle
 or fight idle.
@@ -209,15 +246,14 @@ func show_motion(direction: Vector2) -> void:
         actor.set_frame_and_progress(frame, progress)
 ```
 
-Other engines can use the transparent PNGs and `animations.json`. Directions
-run down each sheet in the order S, SE, E, NE, N, NW, W, SW. Read each
-direction's block from left to right, then down. Long clips wrap to keep each
-texture within 4096 × 4096. Use `frames`, `columns` and `rows_per_direction`
-to skip padding. When an animation spans multiple PNGs, read the ordered
-`files` array. Divide the zero-based frame number by `frames_per_sheet` and
-round down for the file index. Use the remainder as the frame within that file.
-The JSON includes the ground anchor in pixels from the top
-left, loop flags and exact playback rates to preserve clip duration.
+Other engines can use the transparent PNGs and `animations.json`.
+Directions start at south and rotate towards east. Sheets paginate both
+time and direction to stay within 4096 × 4096. For zero-based direction
+`d` and frame `f`, select the entry in `files` using
+`floor(d / directions_per_sheet) * pages_per_bank + floor(f / frames_per_sheet)`.
+Within a sheet, take the remainder of both divisions and read each direction's
+block from left to right, then down. See [atlas.gd](addons/character_forge/atlas.gd)
+for region selection. The ground anchor remains fixed across the whole set.
 
 ## Facial features
 
@@ -342,7 +378,7 @@ scripts/palettes.gd           curated colours used by the swatches + randomizer
 scripts/camera_controller.gd  orbit / pan / zoom rig
 scripts/creator_ui.gd         the creator panel
 scripts/sprite_dialog.gd      sprite settings, progress and ZIP handoff
-scripts/sprite_export.gd      eight-view capture, PNG sheets and Godot resources
+scripts/sprite_export.gd      character adapter for the shared Forge sprite baker
 scripts/preset_store.gd       JSON preset persistence in user://
 ```
 
