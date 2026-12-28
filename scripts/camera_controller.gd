@@ -32,6 +32,10 @@ var _frame_tween: Tween
 var _head_y := 1.5
 var _portrait_distance := 1.65
 var _dragging := false
+const PinchZoom = preload("res://scripts/pinch_zoom.gd")
+var _pinch := PinchZoom.new()
+## Share of the screen height covered by a bottom sheet; 0 for the side panel.
+var _sheet := 0.0
 var _panning := false
 var _ui_guard: Control = null
 
@@ -42,6 +46,19 @@ func _ready() -> void:
 	distance = default_distance
 	_look_target = Vector3(0.0, look_target_y, 0.0)
 	position = _look_target
+	add_child(_pinch)
+	_pinch.zoomed.connect(_zoom)
+	_update_camera()
+
+
+## Centres the view in the space above a bottom sheet.
+func set_sheet(fraction: float) -> void:
+	_sheet = clampf(fraction, 0.0, 0.8)
+	_update_camera()
+
+
+func _zoom(factor: float) -> void:
+	distance = clampf(distance / factor, min_distance, max_distance)
 	_update_camera()
 
 
@@ -131,11 +148,14 @@ func _update_camera() -> void:
 		return
 	var cos_pitch := cos(pitch)
 	var extra := _jump_frame if _view == View.BODY else 0.0
-	var radius := distance * (1.0 + 0.115 * extra)
+	# Step back so the framing still fits when only part of the height is free.
+	var radius := distance * (1.0 + 0.115 * extra) / (1.0 - _sheet)
 	var offset := Vector3.UP * (default_distance * 0.029 * extra)
 	camera.position = offset + radius * Vector3(cos_pitch * sin(yaw), sin(pitch), cos_pitch * cos(yaw))
 	camera.look_at(global_position + offset, Vector3.UP)
-	camera.h_offset = -0.432 * radius * tan(deg_to_rad(camera.fov * 0.5))
+	var half_height := radius * tan(deg_to_rad(camera.fov * 0.5))
+	camera.h_offset = 0.0 if _sheet > 0.0 else -0.432 * half_height
+	camera.v_offset = -_sheet * half_height
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -152,12 +172,13 @@ func _unhandled_input(event: InputEvent) -> void:
 			if event.pressed:
 				var direction := 1.0 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1.0
 				var steps: float = event.factor if event.factor > 0.0 else 1.0
-				distance = clampf(distance * (1.0 - direction * steps * zoom_sensitivity), min_distance, max_distance)
-				_update_camera()
+				_zoom(1.0 / (1.0 - direction * steps * zoom_sensitivity))
 		elif event.button_index == MOUSE_BUTTON_LEFT:
 			if event.pressed and not _dragging:
 				_dragging = true
-				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+				# Touches have no pointer to capture.
+				if event.device != InputEvent.DEVICE_ID_EMULATION:
+					Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 			elif not event.pressed:
 				_dragging = false
 				if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
@@ -170,6 +191,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 					Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	elif event is InputEventMouseMotion:
+		if _pinch.busy:
+			return
 		if _dragging:
 			yaw -= event.relative.x * orbit_sensitivity
 			pitch = clampf(pitch + event.relative.y * orbit_sensitivity,

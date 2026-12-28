@@ -8,6 +8,8 @@ signal reset_view_requested()
 signal face_view_requested()
 signal hands_view_requested()
 signal feet_view_requested()
+## Share of the screen height covered by the portrait sheet, or 0.
+signal sheet_changed(fraction: float)
 
 const Wardrobe = preload("res://scripts/wardrobe_catalog.gd")
 const SpriteDialog = preload("res://scripts/sprite_dialog.gd")
@@ -29,6 +31,35 @@ const PRIMARY_PRESSED := Color("106068")
 const PREVIEWS := ["idle", "walk", "jump", "crouch", "wave", "fight_idle"] + Character.Motion.STRIKES + [""]
 const SHORTCUTS := [KEY_1, KEY_3, KEY_4, KEY_5, KEY_2, KEY_F, KEY_J, KEY_K, KEY_L, KEY_U,
 	KEY_Z, KEY_X, KEY_C, KEY_0]
+## Portrait shows one tab at a time; landscape stacks the pages in one list.
+const TABS := ["Wardrobe", "Colours", "Body", "Face", "Motion", "Export"]
+const SHEET := 0.5
+## The sheet is laid out for a phone about this many points wide.
+const SHEET_WIDTH := 500.0
+const TOUCH_HEIGHT := 44.0
+var _portrait := false
+var _tab := "Wardrobe"
+var _pages := {}
+var _tab_buttons := {}
+var _margin: MarginContainer
+var _shell: VBoxContainer
+var _top_bar: HBoxContainer
+var _tab_grid: GridContainer
+var _header: VBoxContainer
+var _header_row: HBoxContainer
+var _reset_button: Button
+var _history_rows: Array[HBoxContainer] = []
+var _edit_button: Button
+var _done_button: Button
+var _sprites_button: Button
+var _motion_scroll: ScrollContainer
+var _motion_gutter: MarginContainer
+var _motion_list: VBoxContainer
+var _motion_grids: Array[GridContainer] = []
+var _key_labels: Array[Label] = []
+var _views: HBoxContainer
+var _hint: Label
+var _root_scale: Array = []
 var _motion_buttons: Dictionary = {}
 var _character: Character = null
 var _params := CharacterParams.new()
@@ -65,6 +96,143 @@ func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_build()
+	var window := get_window()
+	_root_scale = [window.content_scale_mode, window.content_scale_size, window.content_scale_factor]
+	window.size_changed.connect(_fit_window)
+	_fit_window()
+
+
+## The window outlives this scene, so hand it back as it was.
+func _exit_tree() -> void:
+	var window := get_window()
+	window.size_changed.disconnect(_fit_window)
+	window.content_scale_mode = _root_scale[0]
+	window.content_scale_size = _root_scale[1]
+	window.content_scale_factor = _root_scale[2]
+
+
+# --- Portrait -----------------------------------------------------------
+
+## Desktop builds keep the side panel. Browsers and phones follow the window.
+func _fit_window() -> void:
+	var web := OS.has_feature("web")
+	if not web and not OS.has_feature("mobile"):
+		return
+	var window := get_window()
+	var pixels := Vector2(window.size)
+	var portrait := pixels.y > pixels.x
+	var density := float(JavaScriptBridge.eval("window.devicePixelRatio || 1")) if web else DisplayServer.screen_get_scale()
+	var wanted := pixels.x / SHEET_WIDTH if portrait else minf(pixels.x / 1280.0, pixels.y / 720.0)
+	var factor := clampf(wanted, 1.0, maxf(1.0, density))
+	if not is_equal_approx(window.content_scale_factor, factor):
+		window.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+		window.content_scale_size = Vector2i.ZERO
+		window.content_scale_factor = factor # Calls back here once applied.
+	_apply_layout(portrait)
+
+
+func get_sheet() -> float:
+	return SHEET if _portrait else 0.0
+
+
+func _apply_layout(portrait: bool) -> void:
+	if portrait == _portrait:
+		return
+	_portrait = portrait
+	_panel.custom_minimum_size.x = 0.0 if portrait else PANEL_MIN_WIDTH
+	if portrait:
+		_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 6)
+		_panel.anchor_top = 1.0 - SHEET
+		_panel.offset_top = 0.0
+		_set_margins(12, 12, 10, 8)
+	else:
+		_set_margins(18, 6, 16, 14)
+		_place_side_panel()
+	# The switcher, undo, redo and reset sit above the tabs, as in the other studios.
+	var undo := _undo_buttons[0]
+	var redo := _redo_buttons[0]
+	if portrait:
+		for control: Control in [switcher, undo, redo, _reset_button]:
+			control.reparent(_top_bar, false)
+	else:
+		switcher.reparent(_header, false)
+		_header.move_child(switcher, 0)
+		_reset_button.reparent(_header_row, false)
+		undo.reparent(_history_rows[0], false)
+		redo.reparent(_history_rows[0], false)
+	switcher.size_flags_stretch_ratio = 2.4 if portrait else 1.0
+	switcher.add_theme_font_size_override("font_size", 16 if portrait else 20)
+	_reset_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL if portrait else Control.SIZE_FILL
+	for control: Control in [_history_rows[0], _history_rows[1], _edit_button, _done_button, _hint, _motion_scroll]:
+		control.visible = not portrait
+	_sprites_button.reparent(_pages.Export if portrait else _header, false)
+	if portrait:
+		_pages.Export.move_child(_sprites_button, 0)
+	_motion_list.reparent(_pages.Motion if portrait else _motion_gutter, false)
+	_views.reparent(_pages.Motion if portrait else self, false)
+	if portrait:
+		_pages.Motion.move_child(_views, 0)
+	else:
+		_place_views()
+	for grid in _motion_grids:
+		grid.columns = 3 if portrait else 1
+	for label in _key_labels:
+		label.visible = not portrait
+	for button: Button in _motion_buttons.values():
+		button.alignment = HORIZONTAL_ALIGNMENT_CENTER if portrait else HORIZONTAL_ALIGNMENT_LEFT
+	_top_bar.visible = portrait
+	_tab_grid.visible = portrait
+	_size_for_touch(_panel, portrait)
+	if portrait:
+		_select_tab("Face" if _face_scroll.visible else _tab)
+	else:
+		for page in _pages:
+			_pages[page].visible = page != "Motion"
+		_header.show()
+	sheet_changed.emit(get_sheet())
+
+
+func _select_tab(tab: String) -> void:
+	var left_face := _tab == "Face" and _face_scroll.visible and tab != "Face"
+	_tab = tab
+	for key in _tab_buttons:
+		_tab_buttons[key].set_pressed_no_signal(key == tab)
+	_face_scroll.visible = tab == "Face"
+	_main_scroll.visible = tab != "Face"
+	_header.visible = tab == "Wardrobe"
+	for page in _pages:
+		_pages[page].visible = page == tab
+	_main_scroll.scroll_vertical = 0
+	if tab == "Face":
+		_focus_face()
+	elif left_face:
+		reset_view_requested.emit()
+
+
+## Finger-sized controls in portrait, the original sizes in landscape.
+func _size_for_touch(node: Node, touch: bool) -> void:
+	if node is BaseButton or node is Slider:
+		if not node.has_meta("compact"):
+			node.set_meta("compact", node.custom_minimum_size)
+		var size_needed: Vector2 = node.get_meta("compact")
+		if touch:
+			size_needed.y = maxf(size_needed.y, TOUCH_HEIGHT)
+			if node.has_meta("swatch"):
+				size_needed.x = 38.0
+		node.custom_minimum_size = size_needed
+	elif node is ScrollContainer:
+		node.scroll_deadzone = 12 if touch else 0
+	if node is HSlider:
+		if touch:
+			var track := StyleBoxFlat.new()
+			track.bg_color = Color("536681")
+			track.content_margin_top = 5
+			track.content_margin_bottom = 5
+			node.add_theme_stylebox_override("slider", track)
+		else:
+			node.remove_theme_stylebox_override("slider")
+	for child in node.get_children():
+		_size_for_touch(child, touch)
 
 
 func bind(character: Character) -> void:
@@ -114,24 +282,24 @@ func set_params(new_params: CharacterParams) -> void:
 func _build() -> void:
 	_panel = PanelContainer.new()
 	_panel.add_theme_stylebox_override("panel", _flat(Color("111d30"), 16))
-	_panel.anchor_left = 0.02
-	_panel.anchor_top = 0.02
-	_panel.anchor_right = PANEL_RIGHT
-	_panel.anchor_bottom = 0.98
 	# Narrow windows would otherwise cut off the controls.
 	_panel.custom_minimum_size.x = PANEL_MIN_WIDTH
+	_place_side_panel()
 	_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(_panel)
 
-	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 18)
-	margin.add_theme_constant_override("margin_right", 6)
-	margin.add_theme_constant_override("margin_top", 16)
-	margin.add_theme_constant_override("margin_bottom", 14)
+	_margin = MarginContainer.new()
+	var margin := _margin
+	_set_margins(18, 6, 16, 14)
 	_panel.add_child(margin)
 
+	_shell = VBoxContainer.new()
+	_shell.add_theme_constant_override("separation", 8)
+	margin.add_child(_shell)
+	_build_tabs()
 	_main_scroll = ScrollContainer.new()
-	margin.add_child(_main_scroll)
+	_main_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_shell.add_child(_main_scroll)
 
 	_content = VBoxContainer.new()
 	_content.add_theme_constant_override("separation", 12)
@@ -139,7 +307,10 @@ func _build() -> void:
 	_content.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	_main_scroll.add_child(_beside_scrollbar(_content))
 
+	var stack := _content
+	_header = _page(stack, "")
 	_build_header()
+	_page(stack, "Wardrobe")
 	_section("Wardrobe")
 	_wardrobe_row("Hat", "hat", Wardrobe.HATS)
 	_wardrobe_row("Outfit", "outfit", Wardrobe.OUTFITS)
@@ -148,26 +319,75 @@ func _build() -> void:
 	_wardrobe_row("Gloves", "gloves", Wardrobe.GLOVES)
 	_wardrobe_row("Beard", "facial_hair", Wardrobe.FACIAL_HAIR)
 	_option("Eyewear", "accessory", ["None", "Glasses"], ["none", "glasses"])
+	_page(stack, "Colours")
 	_build_outfit_section()
+	_page(stack, "Body")
 	_build_body_section()
 	_build_skin_section()
 	_build_hair_section()
+	_page(stack, "Export")
 	_build_preset_section()
 	_build_footer()
+	_page(stack, "Motion").hide()
 	_build_motion_panel()
 	_face_scroll = ScrollContainer.new()
 	_face_scroll.hide()
-	margin.add_child(_face_scroll)
-	var main_content := _content
+	_face_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_shell.add_child(_face_scroll)
 	_content = VBoxContainer.new()
 	_content.add_theme_constant_override("separation", 6)
 	_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_face_scroll.add_child(_beside_scrollbar(_content))
 	_build_face_section()
-	_content = main_content
+	_content = stack
 	reset_view_requested.connect(_show_main)
 	hands_view_requested.connect(_show_main)
 	feet_view_requested.connect(_show_main)
+
+
+func _set_margins(left: int, right: int, top: int, bottom: int) -> void:
+	_margin.add_theme_constant_override("margin_left", left)
+	_margin.add_theme_constant_override("margin_right", right)
+	_margin.add_theme_constant_override("margin_top", top)
+	_margin.add_theme_constant_override("margin_bottom", bottom)
+
+
+func _place_side_panel() -> void:
+	_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_panel.anchor_left = 0.02
+	_panel.anchor_top = 0.02
+	_panel.anchor_right = PANEL_RIGHT
+	_panel.anchor_bottom = 0.98
+
+
+func _build_tabs() -> void:
+	_top_bar = HBoxContainer.new()
+	_top_bar.hide()
+	_shell.add_child(_top_bar)
+	_tab_grid = GridContainer.new()
+	_tab_grid.columns = 3
+	_tab_grid.add_theme_constant_override("h_separation", 6)
+	_tab_grid.add_theme_constant_override("v_separation", 6)
+	_tab_grid.hide()
+	_shell.add_child(_tab_grid)
+	for tab: String in TABS:
+		var button := _button(tab, _select_tab.bind(tab))
+		button.toggle_mode = true
+		button.focus_mode = Control.FOCUS_NONE
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.add_theme_stylebox_override("pressed", _flat(PRIMARY_COLOR, 6))
+		_tab_grid.add_child(button)
+		_tab_buttons[tab] = button
+
+
+## Starts a group of sections. New controls go into it until the next call.
+func _page(stack: VBoxContainer, title: String) -> VBoxContainer:
+	_content = VBoxContainer.new()
+	_content.add_theme_constant_override("separation", 12)
+	stack.add_child(_content)
+	if not title.is_empty():
+		_pages[title] = _content
+	return _content
 
 
 ## Keeps the scrollbar clear of the controls.
@@ -190,11 +410,14 @@ func _build_motion_panel() -> void:
 	scroll.offset_right = -14
 	scroll.offset_top = 26
 	add_child(scroll)
+	_motion_scroll = scroll
 	var panel := VBoxContainer.new()
+	_motion_list = panel
 	panel.name = "Animations"
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	panel.add_theme_constant_override("separation", 6)
 	var gutter := _beside_scrollbar(panel)
+	_motion_gutter = gutter
 	scroll.add_child(gutter)
 	# End at the last button so the space below still orbits the camera.
 	var fit := func():
@@ -206,6 +429,7 @@ func _build_motion_panel() -> void:
 	title.add_theme_font_size_override("font_size", 14)
 	title.add_theme_color_override("font_color", SECTION_COLOR)
 	panel.add_child(title)
+	var grid := _motion_grid(panel)
 	for i in PREVIEWS.size():
 		var clip: String = PREVIEWS[i]
 		if clip == "fight_idle":
@@ -214,10 +438,12 @@ func _build_motion_panel() -> void:
 			heading.add_theme_font_size_override("font_size", 14)
 			heading.add_theme_color_override("font_color", SECTION_COLOR)
 			panel.add_child(heading)
+			grid = _motion_grid(panel)
 		var caption := "Stop" if clip.is_empty() else clip.capitalize()
 		var button := _button(caption, _preview.bind(clip))
 		button.name = caption
 		button.custom_minimum_size = Vector2(0, 38)
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.toggle_mode = true
 		button.focus_mode = Control.FOCUS_NONE
@@ -236,8 +462,18 @@ func _build_motion_panel() -> void:
 		button.add_child(key)
 		key.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
 		key.position.x -= 16
-		panel.add_child(button)
+		_key_labels.append(key)
+		grid.add_child(button)
 		_motion_buttons[clip] = button
+
+
+func _motion_grid(parent: Control) -> GridContainer:
+	var grid := GridContainer.new()
+	grid.add_theme_constant_override("h_separation", 6)
+	grid.add_theme_constant_override("v_separation", 6)
+	parent.add_child(grid)
+	_motion_grids.append(grid)
+	return grid
 
 
 func _show_animation(clip: String) -> void:
@@ -276,6 +512,7 @@ func _build_header() -> void:
 	_content.add_child(switcher)
 
 	var row := HBoxContainer.new()
+	_header_row = row
 	var randomize := _button("Randomize look", Callable(self, "_randomize"))
 	randomize.add_theme_color_override("font_color", Color(0.98, 0.99, 1.0))
 	randomize.add_theme_stylebox_override("normal", _flat(PRIMARY_COLOR, 8))
@@ -286,19 +523,23 @@ func _build_header() -> void:
 	var reset := _button("Reset", _reset)
 	reset.custom_minimum_size = Vector2(74, 38)
 	row.add_child(reset)
+	_reset_button = reset
 	_content.add_child(row)
 	_build_history_row()
 
 	var edit := _button("Edit face", _edit_face)
 	edit.custom_minimum_size.y = 36
 	_content.add_child(edit)
+	_edit_button = edit
 	var sprites := _button("Export 2D sprites…", _open_sprites)
 	sprites.custom_minimum_size.y = 36
 	_content.add_child(sprites)
+	_sprites_button = sprites
 
 
 func _build_history_row() -> void:
 	var row := HBoxContainer.new()
+	_history_rows.append(row)
 	var undo := _button("Undo", _step_history.bind(false))
 	undo.tooltip_text = "Ctrl+Z"
 	_undo_buttons.append(undo)
@@ -347,6 +588,7 @@ func _build_face_section() -> void:
 	var done := _button("Done", reset_view_requested.emit)
 	done.add_theme_stylebox_override("normal", _flat(PRIMARY_COLOR, 8))
 	row.add_child(done)
+	_done_button = done
 	row.add_child(_button("Reset face", _reset_face))
 	for item in row.get_children():
 		item.custom_minimum_size.y = 36
@@ -380,14 +622,25 @@ func _face_slider(label: String, prop: String) -> void:
 
 
 func _edit_face() -> void:
-	if _character.is_playing() and not _character.is_playing("idle"):
-		_character.stop_animation()
+	if _portrait:
+		_select_tab("Face")
+		return
 	_main_scroll.hide()
 	_face_scroll.show()
+	_focus_face()
+
+
+func _focus_face() -> void:
+	if _character == null:
+		return
+	if _character.is_playing() and not _character.is_playing("idle"):
+		_character.stop_animation()
 	face_view_requested.emit()
 
 
 func _show_main() -> void:
+	if _portrait:
+		return # The tabs decide what the sheet shows.
 	_face_scroll.hide()
 	_main_scroll.show()
 
@@ -451,6 +704,7 @@ func _build_footer() -> void:
 
 	var hint := Label.new()
 	hint.text = "Drag to orbit  /  Scroll to zoom"
+	_hint = hint
 	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hint.anchor_left = 0.295
 	hint.anchor_top = 0.945
@@ -463,10 +717,8 @@ func _build_footer() -> void:
 	place_hint.call_deferred()
 
 	var views := HBoxContainer.new()
-	views.anchor_left = 0.67
-	views.anchor_right = 0.98
-	views.anchor_top = VIEWS_TOP
-	views.anchor_bottom = 0.98
+	_views = views
+	_place_views()
 	views.add_theme_constant_override("separation", 8)
 	views.add_child(_button("Face", _edit_face))
 	views.add_child(_button("Hands", _inspect_hands))
@@ -475,6 +727,14 @@ func _build_footer() -> void:
 	for button in views.get_children():
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	add_child(views)
+
+
+func _place_views() -> void:
+	_views.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_views.anchor_left = 0.67
+	_views.anchor_right = 0.98
+	_views.anchor_top = VIEWS_TOP
+	_views.anchor_bottom = 0.98
 
 
 # --- Control helpers ----------------------------------------------------
@@ -537,6 +797,7 @@ func _color(title: String, prop: String, swatches: Array[Color]) -> void:
 	for swatch in swatches:
 		var chip := Button.new()
 		chip.custom_minimum_size = Vector2(26, 26)
+		chip.set_meta("swatch", true)
 		chip.tooltip_text = "#%s" % swatch.to_html()
 		chip.add_theme_stylebox_override("normal", _flat(swatch, 6))
 		chip.add_theme_stylebox_override("hover", _flat(swatch.lightened(0.14), 6))

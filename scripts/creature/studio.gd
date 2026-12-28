@@ -2,6 +2,7 @@ extends Node3D
 
 const Definition = preload("res://scripts/creature/definition.gd")
 const Quadruped = preload("res://scripts/creature/quadruped.gd")
+const PinchZoom = preload("res://scripts/pinch_zoom.gd")
 const Switcher = preload("res://scripts/studio_switcher.gd")
 var design := Definition.new()
 var creature := Quadruped.new()
@@ -15,6 +16,7 @@ var yaw := 0.65
 var pitch := 0.22
 var distance := 7.2
 var dragging := false
+var pinch := PinchZoom.new()
 var seed_box: SpinBox
 var animations: OptionButton
 var last_kind := -1
@@ -117,6 +119,10 @@ func _ready() -> void:
 	add_child(stage)
 	add_child(creature)
 	add_child(camera)
+	add_child(pinch)
+	pinch.zoomed.connect(func(factor: float):
+		distance = clampf(distance / factor, 3.2, 10.0)
+		_update_camera())
 	camera.current = true
 	camera.fov = 38
 	_update_camera()
@@ -170,7 +176,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			distance = minf(10.0, distance + 0.35)
 		_update_camera()
-	if event is InputEventMouseMotion and dragging and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+	if event is InputEventMouseMotion and dragging and not pinch.busy and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		yaw -= event.relative.x * 0.008
 		pitch = clampf(pitch + event.relative.y * 0.008, -0.1, 1.2)
 		_update_camera()

@@ -30,7 +30,10 @@ func _ready() -> void:
 	exclusive = true
 	transient = true
 	unresizable = true
-	size = Vector2i(540, 530)
+	# Leave a margin on phones, where the window is narrower than the dialog.
+	var room := Vector2i(get_parent().get_viewport().get_visible_rect().size) - Vector2i(16, 16)
+	size = Vector2i(mini(540, room.x), mini(530, room.y))
+	var narrow := size.x < 500
 	close_requested.connect(_close)
 	var background := ColorRect.new()
 	background.color = Color("111d30")
@@ -38,15 +41,23 @@ func _ready() -> void:
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var body := VBoxContainer.new()
 	background.add_child(body)
-	body.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 24)
+	body.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 14 if narrow else 24)
 	body.add_theme_constant_override("separation", 12)
 	_label(body, "Eight directions", 24, Color.WHITE)
 	_label(body, "Transparent PNG sheets  /  Godot SpriteFrames  /  JSON", 15, ACCENT)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	body.add_child(scroll)
+	var content := VBoxContainer.new()
+	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content.add_theme_constant_override("separation", 12)
+	scroll.add_child(content)
 	_settings = GridContainer.new()
-	_settings.columns = 2
+	_settings.columns = 1 if narrow else 2
 	_settings.add_theme_constant_override("h_separation", 28)
 	_settings.add_theme_constant_override("v_separation", 10)
-	body.add_child(_settings)
+	content.add_child(_settings)
 	_set = _choice("Animation set", SETS.keys(), 0)
 	var presets := []
 	for pixels in SIZES:
@@ -65,7 +76,7 @@ func _ready() -> void:
 	_settings.add_child(_custom)
 	_fps = _choice("Frame rate", ["12 fps", "16 fps", "24 fps", "30 fps"], 2)
 	_angle = _choice("Camera angle", ["Level  /  0°", "Raised  /  20°", "Overhead  /  35°"], 1)
-	_summary = _label(body, "", 15, Color("d5dfef"))
+	_summary = _label(content, "", 15, Color("d5dfef"))
 	_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_summary.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_progress = ProgressBar.new()

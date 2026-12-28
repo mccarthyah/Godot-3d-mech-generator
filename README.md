@@ -22,8 +22,8 @@ Press **Play** to open `res://scenes/mech_studio.tscn`.
 | Export | Save directional 2D sprite sheets (ZIP) or an animated 3D model (GLB) |
 
 **Vehicle**, **Mech** and **Spaceship** move between forms, and the timeline
-scrubs through the whole transformation. Drag the viewport to orbit and use the
-wheel to zoom.
+scrubs through the whole transformation. Drag the viewport to orbit. Pinch or
+use the wheel to zoom.
 
 A seed reproduces a randomized build exactly. Editing a build by hand clears its
 seed, so keep edited builds in a save slot.
@@ -84,7 +84,7 @@ machine.
 | --- | --- |
 | Left mouse drag (outside the panel) | Orbit the camera |
 | Right / middle mouse drag | Pan the look-at point |
-| Mouse wheel | Zoom |
+| Mouse wheel / two-finger pinch | Zoom |
 | Edit face / Face | Open the face editor and centre the camera on the head |
 | Hands / Feet | Inspect gloves or footwear up close |
 | Full body | Return to the whole character |
@@ -101,6 +101,10 @@ machine.
 | `L` / `U` | Hook / uppercut |
 | `Z` / `X` / `C` | Low / mid / high kick |
 | `0` | Stop and stand still |
+
+On a phone held upright, the controls move to tabs in a sheet below the
+preview. The animations and the Face, Hands, Feet and Full body views are under
+**Motion**.
 
 Use the Animations panel or the number keys. The preview starts in idle.
 Jump and wave play once, then return to the previous loop or standing pose.

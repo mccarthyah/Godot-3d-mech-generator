@@ -18,6 +18,8 @@ func _ready() -> void:
 	_camera.set_ui_guard(_ui.get_panel())
 	_ui.bind(_character)
 	_ui.params_changed.connect(_camera.frame_avatar)
+	_ui.sheet_changed.connect(_camera.set_sheet)
+	_camera.set_sheet(_ui.get_sheet())
 	_ui.reset_view_requested.connect(_camera.reset_view)
 	_ui.face_view_requested.connect(_camera.face_view)
 	_ui.hands_view_requested.connect(_camera.hands_view)

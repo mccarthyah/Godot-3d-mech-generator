@@ -7,6 +7,7 @@ const Mech = preload("res://scripts/mech/mech.gd")
 const MechParams = preload("res://scripts/mech/mech_params.gd")
 const MechMaterials = preload("res://scripts/mech/mech_materials.gd")
 const MechSpriteDialog = preload("res://scripts/mech/mech_sprite_dialog.gd")
+const PinchZoom = preload("res://scripts/pinch_zoom.gd")
 const Switcher = preload("res://scripts/studio_switcher.gd")
 const ACCENT := Color("70d6cd")
 
@@ -33,6 +34,7 @@ var yaw := 0.6
 var pitch := 0.18
 var distance := 5.55
 var dragging := false
+var pinch := PinchZoom.new()
 var studio_env: Environment
 var studio_panel: PanelContainer
 var heading: Switcher
@@ -101,6 +103,10 @@ func _ready() -> void:
 	mech = Mech.new()
 	add_child(mech)
 	add_child(camera)
+	add_child(pinch)
+	pinch.zoomed.connect(func(factor: float):
+		distance = clampf(distance / factor, 3.0, 10.0)
+		_update_camera())
 	camera.current = true
 	camera.fov = 38
 	var session: Dictionary = Switcher.sessions.get(Switcher.MECH, {})
@@ -163,7 +169,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			distance = minf(10.0, distance + 0.35)
 		_update_camera()
-	if event is InputEventMouseMotion and dragging and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+	if event is InputEventMouseMotion and dragging and not pinch.busy and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		yaw -= event.relative.x * 0.008
 		pitch = clampf(pitch + event.relative.y * 0.008, -0.1, 1.2)
 		_update_camera()
@@ -554,7 +560,7 @@ func _build_motion(box: VBoxContainer) -> void:
 	box.add_child(stop_btn)
 	stop_btn.pressed.connect(func():
 		_play_clip("Idle"))
-	_label(box, "Drag on the viewport to orbit, wheel to zoom.")
+	_label(box, "Drag on the viewport to orbit. Pinch or use the wheel to zoom.")
 
 
 func _build_presets(box: VBoxContainer) -> void:
