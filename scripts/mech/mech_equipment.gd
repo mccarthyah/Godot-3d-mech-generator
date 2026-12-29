@@ -2,6 +2,7 @@ extends RefCounted
 ## The kit uses rigid, single-bone meshes in skeleton rest space. Edit copies
 ## of the vertex buffers so all pieces follow the original animation tracks.
 static var shaded_meshes := {}
+const DISC_SEGMENTS := 24
 var panel: MeshInstance3D
 var hub_source: MeshInstance3D
 var paints: Dictionary
@@ -172,6 +173,65 @@ func hub(bone: String, role: String, center: Vector3, size: Vector3) -> void:
 	var box := hub_source.get_aabb()
 	var basis := Basis.from_scale(size / box.size)
 	_transform(item, hub_source.mesh, Transform3D(basis, center - basis * box.get_center()), bone)
+
+
+## A round wheel or hub: a cylinder on the X axle, [param radius] by [param width].
+func disc(bone: String, role: String, center: Vector3, radius: float, width: float) -> void:
+	var item := _copy(hub_source, "Wheel disc")
+	item.material_override = paints[role]
+	_transform(item, _cylinder(DISC_SEGMENTS), Transform3D(Basis.from_scale(Vector3(width, radius, radius)), center), bone)
+
+
+## Unit cylinder along X with smooth sides, flat caps and clockwise faces.
+static func _cylinder(segments: int) -> ArrayMesh:
+	var vertices := PackedVector3Array()
+	var normals := PackedVector3Array()
+	for i in segments:
+		var a0 := TAU * i / segments
+		var a1 := TAU * (i + 1) / segments
+		var d0 := Vector3(0, cos(a0), sin(a0))
+		var d1 := Vector3(0, cos(a1), sin(a1))
+		var lo := Vector3(-0.5, 0, 0)
+		var hi := Vector3(0.5, 0, 0)
+		# Side: two triangles per segment with radial normals.
+		_append_clockwise(vertices, normals, [[lo + d0, d0], [hi + d0, d0], [hi + d1, d1]])
+		_append_clockwise(vertices, normals, [[lo + d0, d0], [hi + d1, d1], [lo + d1, d1]])
+		# Caps: a fan from the axis centre on each end.
+		_append_clockwise(vertices, normals, [[hi, Vector3.RIGHT], [hi + d0, Vector3.RIGHT], [hi + d1, Vector3.RIGHT]])
+		_append_clockwise(vertices, normals, [[lo, Vector3.LEFT], [lo + d0, Vector3.LEFT], [lo + d1, Vector3.LEFT]])
+	var bones := PackedInt32Array()
+	var weights := PackedFloat32Array()
+	var indices := PackedInt32Array()
+	for i in vertices.size():
+		bones.append_array([0, 0, 0, 0])
+		weights.append_array([1.0, 0.0, 0.0, 0.0])
+		indices.append(i)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_INDEX] = indices
+	arrays[Mesh.ARRAY_BONES] = bones
+	arrays[Mesh.ARRAY_WEIGHTS] = weights
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
+
+## Appends one triangle given as [position, normal] pairs, wound clockwise
+## seen from outside (the normals are the outward reference).
+static func _append_clockwise(vertices: PackedVector3Array, normals: PackedVector3Array, points: Array) -> void:
+	var a: Vector3 = points[0][0]
+	var b: Vector3 = points[1][0]
+	var c: Vector3 = points[2][0]
+	var n: Vector3 = (points[0][1] + points[1][1] + points[2][1]).normalized()
+	if (b - a).cross(c - a).dot(n) > 0.0:
+		var swap: Array = points[1]
+		points[1] = points[2]
+		points[2] = swap
+	for point in points:
+		vertices.append(point[0])
+		normals.append(point[1])
 
 
 func beam(title: String, bone: String, role: String, start: Vector3, end: Vector3, width: float) -> void:

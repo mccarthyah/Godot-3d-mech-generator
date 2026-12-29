@@ -139,10 +139,10 @@ func _running_gear(side: String, s: int, kind: int) -> void:
 	elif kind == 2:
 		var middle := "Middle" + side
 		var hub := _accessory(middle, _pose(Vector3(s * width, radius, 0)), true, true)
-		kit.hub(middle, "black", hub, Vector3(0.52, radius * 2, radius * 2))
-		kit.hub(middle, "steel", hub + Vector3.RIGHT * s * 0.26, Vector3(0.12, 0.78, 0.78))
-		kit.hub(middle, "dark", hub + Vector3.RIGHT * s * 0.32, Vector3(0.08, 0.62, 0.62))
-		kit.hub(middle, "yellow", hub + Vector3.RIGHT * s * 0.36, Vector3(0.09, 0.34, 0.34))
+		kit.disc(middle, "black", hub, radius, 0.52)
+		kit.disc(middle, "steel", hub + Vector3.RIGHT * s * 0.26, 0.39, 0.12)
+		kit.disc(middle, "dark", hub + Vector3.RIGHT * s * 0.32, 0.31, 0.08)
+		kit.disc(middle, "yellow", hub + Vector3.RIGHT * s * 0.36, 0.17, 0.09)
 		kit.piece("Axle beam", middle, "dark", hub + Vector3(-s * 0.31, 0.17, 0), Vector3(0.37, 0.41, 3.08))
 	else:
 		var belt := "Tracks" + side
@@ -151,8 +151,8 @@ func _running_gear(side: String, s: int, kind: int) -> void:
 		kit.piece("Track skirt", belt, "blue", center + Vector3.UP * 0.61, Vector3(0.81, 0.24, 3.96))
 		for j in 2:
 			var hub := center + Vector3(s * 0.34, -0.09, (j - 0.5) * 0.85)
-			kit.hub(belt, "dark", hub, Vector3(0.09, 0.77, 0.77))
-			kit.hub(belt, "steel", hub + Vector3.RIGHT * s * 0.06, Vector3(0.06, 0.43, 0.43))
+			kit.disc(belt, "dark", hub, 0.385, 0.09)
+			kit.disc(belt, "steel", hub + Vector3.RIGHT * s * 0.06, 0.215, 0.06)
 		for j in 5:
 			kit.piece("Tread cleat", belt, "dark", center + Vector3(0, 0.21 * j - 0.44, 1.96), Vector3(0.67, 0.11, 0.09))
 
@@ -283,10 +283,10 @@ func _side_modules(side: String, s: int) -> void:
 			_pose(Vector3(s * 1.68, 0.62, axle * 1.46)),
 			_pose(Vector3(s * 0.75, 1.77, axle * 0.72), Vector3(0, 0, -s * PI / 2)), 0.01, 0.45)
 		_suspension(tire, pivot, s, axle)
-		kit.hub(tire, "black", pivot, Vector3(0.53, 1.24, 1.24))
-		kit.hub(tire, "steel", pivot + Vector3.RIGHT * s * 0.26, Vector3(0.12, 0.91, 0.91))
-		kit.hub(tire, "dark", pivot + Vector3.RIGHT * s * 0.33, Vector3(0.08, 0.72, 0.72))
-		kit.hub(tire, "yellow", pivot + Vector3.RIGHT * s * 0.38, Vector3(0.1, 0.39, 0.39))
+		kit.disc(tire, "black", pivot, 0.62, 0.53)
+		kit.disc(tire, "steel", pivot + Vector3.RIGHT * s * 0.26, 0.455, 0.12)
+		kit.disc(tire, "dark", pivot + Vector3.RIGHT * s * 0.33, 0.36, 0.08)
+		kit.disc(tire, "yellow", pivot + Vector3.RIGHT * s * 0.38, 0.195, 0.1)
 
 
 ## A telescoping link joins each wheel to the chassis even when the

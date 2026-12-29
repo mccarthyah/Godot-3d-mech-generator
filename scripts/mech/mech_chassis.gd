@@ -113,8 +113,8 @@ func _tracks() -> void:
 		for j in 4:
 			var hub := center + Vector3(side * 0.45, -0.04, (j - 1.5) * 0.74)
 			var wheel := "Wheel" + str(j)
-			kit.hub(wheel, "dark", hub, Vector3(0.16, 0.67, 0.67))
-			kit.hub(wheel, "steel", hub + Vector3.RIGHT * side * 0.09, Vector3(0.12, 0.37, 0.37))
+			kit.disc(wheel, "dark", hub, 0.335, 0.16)
+			kit.disc(wheel, "steel", hub + Vector3.RIGHT * side * 0.09, 0.185, 0.12)
 			kit.piece("Drive bar", wheel, "gold", hub + Vector3.RIGHT * side * 0.16, Vector3(0.06, 0.11, 0.45))
 		for j in 5:
 			kit.piece("Cleat", "Bogies", "dark", center + Vector3(0, j * 0.19 - 0.42, 1.57), Vector3(0.8, 0.095, 0.08))

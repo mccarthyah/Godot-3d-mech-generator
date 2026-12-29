@@ -7,9 +7,8 @@ extends RefCounted
 ## use them unchanged.
 
 const Layout := preload("res://scripts/mech/kit_layout.gd")
-## Edge rounding radius in skeleton units, and grid segments per face.
-const EDGE_RADIUS := 0.09
-const SEGMENTS := 6
+## Bevel size in skeleton units (capped at half the part's smallest half-size).
+const BEVEL := 0.09
 
 const ROLE_COLOUR := {
 	"dark": Color(0.149, 0.2, 0.275),
@@ -60,65 +59,76 @@ static func build(parent: Node3D) -> Skeleton3D:
 	return skeleton
 
 
-## One rounded box in skeleton rest space, every vertex bound to [param bind].
-## Edges and corners are rounded by [constant EDGE_RADIUS] (capped at a fraction
-## of the part's smallest side) so the panels catch light like the kit's.
-## Faces are clockwise seen from outside, which is Godot's front face.
+## One bevelled box in skeleton rest space, every vertex bound to [param bind].
+## The box is the Minkowski sum of a smaller box and an octahedron of radius
+## [constant BEVEL]: flat faces, 45-degree edge bevels and triangular corner
+## facets, all flat-shaded. Faces are clockwise seen from outside (Godot's front).
 static func _box_mesh(center: Vector3, size: Vector3, bind: int, role: String) -> ArrayMesh:
 	var h := size * 0.5
-	var r := minf(EDGE_RADIUS, minf(h.x, minf(h.y, h.z)) * 0.5)
+	var r := minf(BEVEL, minf(h.x, minf(h.y, h.z)) * 0.5)
 	var inner := h - Vector3(r, r, r)
+	var points := PackedVector3Array()
+	for sx in [-1.0, 1.0]:
+		for sy in [-1.0, 1.0]:
+			for sz in [-1.0, 1.0]:
+				var core := Vector3(sx * inner.x, sy * inner.y, sz * inner.z)
+				for axis in [Vector3.RIGHT, Vector3.LEFT, Vector3.UP, Vector3.DOWN, Vector3.BACK, Vector3.FORWARD]:
+					points.append(core + axis * r)
+	# Support planes: 6 faces, 12 edge bevels and 8 corners of the polytope.
+	var normals: Array[Vector3] = []
+	for n in [Vector3.RIGHT, Vector3.LEFT, Vector3.UP, Vector3.DOWN, Vector3.BACK, Vector3.FORWARD]:
+		normals.append(n)
+	for a in [-1.0, 1.0]:
+		for b in [-1.0, 1.0]:
+			normals.append(Vector3(a, b, 0).normalized())
+			normals.append(Vector3(a, 0, b).normalized())
+			normals.append(Vector3(0, a, b).normalized())
+	for sx in [-1.0, 1.0]:
+		for sy in [-1.0, 1.0]:
+			for sz in [-1.0, 1.0]:
+				normals.append(Vector3(sx, sy, sz).normalized())
 	var vertices := PackedVector3Array()
-	var normals := PackedVector3Array()
-	var indices := PackedInt32Array()
-	var faces := [
-		[Vector3.RIGHT, Vector3.UP, Vector3.BACK],
-		[Vector3.LEFT, Vector3.UP, Vector3.FORWARD],
-		[Vector3.UP, Vector3.FORWARD, Vector3.RIGHT],
-		[Vector3.DOWN, Vector3.BACK, Vector3.RIGHT],
-		[Vector3.BACK, Vector3.UP, Vector3.LEFT],
-		[Vector3.FORWARD, Vector3.UP, Vector3.RIGHT],
-	]
-	for face in faces:
-		var normal: Vector3 = face[0]
-		var u: Vector3 = face[1]
-		var v: Vector3 = face[2]
-		var start := vertices.size()
-		for j in SEGMENTS + 1:
-			for i in SEGMENTS + 1:
-				var a := -1.0 + 2.0 * i / SEGMENTS
-				var b := -1.0 + 2.0 * j / SEGMENTS
-				var on_face := normal + u * a + v * b
-				# Project onto the rounded box: clamp to the inner core, push out by r.
-				var p := on_face * h
-				var core := Vector3(clampf(p.x, -inner.x, inner.x), clampf(p.y, -inner.y, inner.y), clampf(p.z, -inner.z, inner.z))
-				var away := p - core
-				var n := away.normalized() if away.length_squared() > 0.0 else normal
-				vertices.append(center + core + n * r)
-				normals.append(n)
-		for j in SEGMENTS:
-			for i in SEGMENTS:
-				var k := start + j * (SEGMENTS + 1) + i
-				var quad := [k, k + 1, k + SEGMENTS + 2, k, k + SEGMENTS + 2, k + SEGMENTS + 1]
-				for t in range(0, 6, 3):
-					var ia: int = quad[t]
-					var ib: int = quad[t + 1]
-					var ic: int = quad[t + 2]
-					var tri_normal := (vertices[ib] - vertices[ia]).cross(vertices[ic] - vertices[ia])
-					var centroid := (vertices[ia] + vertices[ib] + vertices[ic]) / 3.0 - center
-					if tri_normal.dot(centroid) > 0.0:
-						indices.append_array([ia, ic, ib])
-					else:
-						indices.append_array([ia, ib, ic])
+	var face_normals := PackedVector3Array()
+	for n in normals:
+		var top := -INF
+		for p in points:
+			top = maxf(top, p.dot(n))
+		var ring: Array[Vector3] = []
+		for p in points:
+			if p.dot(n) >= top - 0.000001 and not _has_point(ring, p):
+				ring.append(p)
+		# Order the polygon around its centre, seen from outside.
+		var mid := Vector3.ZERO
+		for p in ring:
+			mid += p
+		mid /= ring.size()
+		var u := n.cross(Vector3.UP if absf(n.y) < 0.9 else Vector3.RIGHT).normalized()
+		var v := n.cross(u)
+		var angle := func(p: Vector3) -> float:
+			return atan2((p - mid).dot(v), (p - mid).dot(u))
+		ring.sort_custom(func(a: Vector3, b: Vector3) -> bool: return angle.call(a) < angle.call(b))
+		for i in range(1, ring.size() - 1):
+			var a := ring[0]
+			var b := ring[i]
+			var c := ring[i + 1]
+			# Clockwise from outside: the right-hand normal points into the box.
+			if (b - a).cross(c - a).dot(n) > 0.0:
+				var swap := b
+				b = c
+				c = swap
+			vertices.append_array([center + a, center + b, center + c])
+			face_normals.append_array([n, n, n])
 	var bones := PackedInt32Array()
 	var weights := PackedFloat32Array()
+	var indices := PackedInt32Array()
 	for i in vertices.size():
 		bones.append_array([bind, 0, 0, 0])
 		weights.append_array([1.0, 0.0, 0.0, 0.0])
+		indices.append(i)
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vertices
-	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_NORMAL] = face_normals
 	arrays[Mesh.ARRAY_INDEX] = indices
 	arrays[Mesh.ARRAY_BONES] = bones
 	arrays[Mesh.ARRAY_WEIGHTS] = weights
@@ -129,3 +139,10 @@ static func _box_mesh(center: Vector3, size: Vector3, bind: int, role: String) -
 	material.albedo_color = ROLE_COLOUR.get(role, Color.WHITE)
 	mesh.surface_set_material(0, material)
 	return mesh
+
+
+static func _has_point(list: Array[Vector3], p: Vector3) -> bool:
+	for q in list:
+		if q.distance_squared_to(p) < 0.0000001:
+			return true
+	return false
