@@ -60,7 +60,8 @@ func _run() -> void:
 	quit(int(failures > 0))
 
 
-## True when every triangle's counter-clockwise normal points away from the box centre.
+## True when every triangle is clockwise seen from outside (Godot's front face),
+## i.e. its right-hand normal points into the part.
 func _outward(mesh: ArrayMesh) -> bool:
 	var arrays := mesh.surface_get_arrays(0)
 	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
@@ -75,6 +76,6 @@ func _outward(mesh: ArrayMesh) -> bool:
 		var c := vertices[indices[i + 2]]
 		var normal := (b - a).cross(c - a)
 		var mid := (a + b + c) / 3.0
-		if normal.dot(mid - centre) <= 0.0:
+		if normal.dot(mid - centre) >= 0.0:
 			return false
 	return true

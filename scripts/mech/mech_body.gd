@@ -7,6 +7,10 @@ extends RefCounted
 ## use them unchanged.
 
 const Layout := preload("res://scripts/mech/kit_layout.gd")
+## Edge rounding radius in skeleton units, and grid segments per face.
+const EDGE_RADIUS := 0.09
+const SEGMENTS := 6
+
 const ROLE_COLOUR := {
 	"dark": Color(0.149, 0.2, 0.275),
 	"blue": Color(0.224, 0.475, 0.714),
@@ -56,9 +60,17 @@ static func build(parent: Node3D) -> Skeleton3D:
 	return skeleton
 
 
-## One rigid box in skeleton rest space, every vertex bound to [param bind].
+## One rounded box in skeleton rest space, every vertex bound to [param bind].
+## Edges and corners are rounded by [constant EDGE_RADIUS] (capped at a fraction
+## of the part's smallest side) so the panels catch light like the kit's.
+## Faces are clockwise seen from outside, which is Godot's front face.
 static func _box_mesh(center: Vector3, size: Vector3, bind: int, role: String) -> ArrayMesh:
 	var h := size * 0.5
+	var r := minf(EDGE_RADIUS, minf(h.x, minf(h.y, h.z)) * 0.5)
+	var inner := h - Vector3(r, r, r)
+	var vertices := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var indices := PackedInt32Array()
 	var faces := [
 		[Vector3.RIGHT, Vector3.UP, Vector3.BACK],
 		[Vector3.LEFT, Vector3.UP, Vector3.FORWARD],
@@ -67,24 +79,37 @@ static func _box_mesh(center: Vector3, size: Vector3, bind: int, role: String) -
 		[Vector3.BACK, Vector3.UP, Vector3.LEFT],
 		[Vector3.FORWARD, Vector3.UP, Vector3.RIGHT],
 	]
-	var vertices := PackedVector3Array()
-	var normals := PackedVector3Array()
-	var indices := PackedInt32Array()
 	for face in faces:
 		var normal: Vector3 = face[0]
 		var u: Vector3 = face[1]
 		var v: Vector3 = face[2]
-		# Counter-clockwise seen from outside, so back-face culling keeps the outside.
-		if u.cross(v).dot(normal) < 0.0:
-			var swap := u
-			u = v
-			v = swap
 		var start := vertices.size()
-		var corners := [normal - u - v, normal + u - v, normal + u + v, normal - u + v]
-		for c in corners:
-			vertices.append(center + Vector3(c.x * h.x, c.y * h.y, c.z * h.z))
-			normals.append(normal)
-		indices.append_array([start, start + 1, start + 2, start, start + 2, start + 3])
+		for j in SEGMENTS + 1:
+			for i in SEGMENTS + 1:
+				var a := -1.0 + 2.0 * i / SEGMENTS
+				var b := -1.0 + 2.0 * j / SEGMENTS
+				var on_face := normal + u * a + v * b
+				# Project onto the rounded box: clamp to the inner core, push out by r.
+				var p := on_face * h
+				var core := Vector3(clampf(p.x, -inner.x, inner.x), clampf(p.y, -inner.y, inner.y), clampf(p.z, -inner.z, inner.z))
+				var away := p - core
+				var n := away.normalized() if away.length_squared() > 0.0 else normal
+				vertices.append(center + core + n * r)
+				normals.append(n)
+		for j in SEGMENTS:
+			for i in SEGMENTS:
+				var k := start + j * (SEGMENTS + 1) + i
+				var quad := [k, k + 1, k + SEGMENTS + 2, k, k + SEGMENTS + 2, k + SEGMENTS + 1]
+				for t in range(0, 6, 3):
+					var ia: int = quad[t]
+					var ib: int = quad[t + 1]
+					var ic: int = quad[t + 2]
+					var tri_normal := (vertices[ib] - vertices[ia]).cross(vertices[ic] - vertices[ia])
+					var centroid := (vertices[ia] + vertices[ib] + vertices[ic]) / 3.0 - center
+					if tri_normal.dot(centroid) > 0.0:
+						indices.append_array([ia, ic, ib])
+					else:
+						indices.append_array([ia, ib, ic])
 	var bones := PackedInt32Array()
 	var weights := PackedFloat32Array()
 	for i in vertices.size():
