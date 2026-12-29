@@ -28,4 +28,6 @@ func export_model(values: Dictionary, path: String, clips: Array = [], fps: int 
 	model.set_process(false)
 	model.rebuild(values)
 	model.sample_export_pose("Idle", 0.0)
-	return ModelExport.write_glb(model, path, clips, fps)
+	var err := ModelExport.write_glb(model, path, clips, fps)
+	model.queue_free()
+	return err

@@ -7,7 +7,7 @@ const Builder := preload("res://scripts/common/generator_builder.gd")
 
 
 ## Bakes material overrides into the meshes, prepares the clips and writes [param path].
-## The model is freed afterwards. Returns the GLTF error code.
+## The caller keeps ownership of [param model]. Returns the GLTF error code.
 static func write_glb(model: Builder, path: String, clips: Array, fps: int) -> Error:
 	# Bake the per-instance material overrides into standalone mesh surfaces so
 	# the StandardMaterial3D palette survives the glTF round-trip.
@@ -30,5 +30,4 @@ static func write_glb(model: Builder, path: String, clips: Array, fps: int) -> E
 	var err := doc.append_from_scene(model, state)
 	if err == OK:
 		err = doc.write_to_filesystem(state, path)
-	model.queue_free()
 	return err

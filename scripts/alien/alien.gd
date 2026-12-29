@@ -1,7 +1,8 @@
-extends Node3D
+extends "res://scripts/common/generator_builder.gd"
 ## A metre-scale, +Z facing figure. Only the joint nodes move. Each pose can
 ## be sampled independently, including when baking the three clips to GLB.
 const Tissue = preload("res://scripts/alien/tissue.gd")
+const ModelExport := preload("res://scripts/common/model_export.gd")
 const H := Tissue.HIDE
 const C := Tissue.SHELL
 const B := Tissue.BONE
@@ -399,11 +400,19 @@ func export_glb(path: String) -> Error:
 				anim.rotation_track_insert_key(j*2+1,time,joints[j].quaternion)
 		library.add_animation(clip,anim)
 	pose("Idle",0)
-	var doc := GLTFDocument.new()
-	var state := GLTFState.new()
-	state.bake_fps = 24
-	var result := doc.append_from_scene(self,state)
-	if result == OK:
-		result = doc.write_to_filesystem(state,path)
+	var result := ModelExport.write_glb(self, path, [], 24)
 	player.free()
 	return result
+
+
+## Shared contract: durations and poses come from the alien's own clips.
+func export_duration(clip: String) -> float:
+	return float(CLIPS.get(clip, 0.0))
+
+
+func sample_export_pose(clip: String, seconds: float) -> void:
+	pose(clip, seconds)
+
+
+func rebuild(values: Dictionary) -> void:
+	build(values)
