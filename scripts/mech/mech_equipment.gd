@@ -3,6 +3,7 @@ extends RefCounted
 ## of the vertex buffers so all pieces follow the original animation tracks.
 static var shaded_meshes := {}
 const DISC_SEGMENTS := 24
+const SHOULDER_SWING := 0.34
 var panel: MeshInstance3D
 var hub_source: MeshInstance3D
 var paints: Dictionary
@@ -24,6 +25,7 @@ func fit(items: Array, materials: Dictionary, p: Dictionary, rig: Skeleton3D) ->
 	var armour := float(p.get("armor_scale", 1.0))
 	var gun := int(p.get("gun", 1))
 	var rack := int(p.get("missiles", 1))
+	var lift := _shoulder_rack_lift(items, armour)
 	for item: MeshInstance3D in items:
 		if not item.visible:
 			continue
@@ -37,6 +39,9 @@ func fit(items: Array, materials: Dictionary, p: Dictionary, rig: Skeleton3D) ->
 			_resize(item, Vector3(side * 1.77, 2.25, 0.03), Vector3(armour, 1, armour))
 		elif rack == 2 and (part.begins_with("missile pod") or part.begins_with("launcher")):
 			_transform(item, item.mesh, Transform3D(Basis.IDENTITY, Vector3(-side * 0.59, 0.85, -0.28)))
+		elif rack == 1 and (part.begins_with("missile pod") or part.begins_with("launcher")):
+			# Shoulder pods sit on top of the (possibly enlarged) pauldron.
+			_transform(item, item.mesh, Transform3D(Basis.IDENTITY, Vector3(0, lift, 0)))
 		elif gun == 2 and part.begins_with("muzzle"):
 			# Keep each rim and bore concentric around the original axis.
 			var twin := _copy(item, "Twin " + part)
@@ -72,7 +77,7 @@ func fit(items: Array, materials: Dictionary, p: Dictionary, rig: Skeleton3D) ->
 			piece("Rack hinge", "Chest", "yellow", Vector3(side * 1.32, 4.38, -0.29), Vector3(0.59, 0.2, 0.6))
 		elif rack == 1:
 			# The pods are chest-mounted, even when the pauldrons are off.
-			piece("Pod support", "Chest", "dark", Vector3(side * 1.29, 3.65, -0.27), Vector3(1.1, 0.27, 0.35))
+			piece("Pod support", "Chest", "dark", Vector3(side * 1.29, 3.65 + lift, -0.27), Vector3(1.1, 0.27, 0.35))
 	var cab := int(p.get("cab", 0))
 	if cab != 0:
 		for item: MeshInstance3D in items:
@@ -154,6 +159,27 @@ func _chest(style: int) -> void:
 			piece("Core housing", "Chest", "dark", Vector3(0, 3.36, 0.65), Vector3(0.59, 0.59, 0.16), PI / 4)
 			piece("Core trim", "Chest", "steel", Vector3(0, 3.36, 0.73), Vector3(0.44, 0.44, 0.08), PI / 4)
 			piece("Core", "Chest", "glow", Vector3(0, 3.36, 0.77), Vector3(0.31, 0.31, 0.07), PI / 4)
+
+
+## How far the shoulder rack rises so it clears the pauldron at this armour
+## scale. The pauldron is scaled about (±1.12, 3.46, 0); the pods start at the
+## rest height in the layout. Uses the parts' own bounds, so kit edits follow.
+func _shoulder_rack_lift(items: Array, armour: float) -> float:
+	var armour_top := -INF
+	var pod_bottom := INF
+	for item: MeshInstance3D in items:
+		var part := String(item.name)
+		if part.begins_with("shoulder armor"):
+			armour_top = maxf(armour_top, item.get_aabb().end.y)
+		elif part.begins_with("missile pod"):
+			pod_bottom = minf(pod_bottom, item.get_aabb().position.y)
+	if is_inf(armour_top) or is_inf(pod_bottom):
+		return 0.0
+	var pivot := 3.46
+	var scaled_top := pivot + (armour_top - pivot) * armour
+	# Clearance also covers the pauldron swinging up in the Shoot clip (about
+	# 0.34 per unit of armour scale, measured relative to the chest).
+	return maxf(0.0, scaled_top + SHOULDER_SWING * armour + 0.03 - pod_bottom)
 
 
 func _copy(source: MeshInstance3D, title: String) -> MeshInstance3D:
