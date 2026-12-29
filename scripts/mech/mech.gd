@@ -1,5 +1,5 @@
 class_name Mech
-extends Node3D
+extends "res://scripts/common/generator_builder.gd"
 ## Industrial mech built in code. [MechBody] makes the 16-bone skeleton and the
 ## 131 body parts, and [KitClips] holds the six clips (Idle, Walk, Jump, Punch,
 ## Shoot, Duck) taken from the reference rigged GLB. [method rebuild] builds
@@ -62,7 +62,6 @@ const OPTIONAL_GROUPS := {
 ## Settings that change no geometry: scale and paint can be edited in place.
 const FINISH_KEYS := ["height", "bulk", "seed"] + MechParams.COLOUR_ROLES
 
-signal returned_to_base(clip: String)
 
 var _paints := {}
 ## Baked clips for the current design. Armour size and finish never affect them.
@@ -318,6 +317,18 @@ func play_motion(clip: String) -> void:
 		base_motion = clip
 	player.play(clip)
 	player.speed_scale = playback_speed
+
+
+## Keeps only the clips in [param clips] in the glTF output. An empty list
+## removes the player, so the file is the static neutral pose.
+func prepare_export(clips: Array) -> void:
+	if clips.is_empty():
+		player.free()
+	else:
+		var library := player.get_animation_library("")
+		for name in library.get_animation_list():
+			if String(name) not in clips:
+				library.remove_animation(name)
 
 
 func export_duration(clip: String) -> float:

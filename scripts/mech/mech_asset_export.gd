@@ -1,5 +1,6 @@
 extends "res://addons/character_forge/sprite_baker.gd"
 const Builder = preload("res://scripts/mech/mech.gd")
+const ModelExport := preload("res://scripts/common/model_export.gd")
 
 
 static func layout(clip: String, pixels: int, fps: int, directions := 8) -> Dictionary:
@@ -27,34 +28,4 @@ func export_model(values: Dictionary, path: String, clips: Array = [], fps: int 
 	model.set_process(false)
 	model.rebuild(values)
 	model.sample_export_pose("Idle", 0.0)
-	# Bake the per-instance material overrides into standalone mesh surfaces so
-	# the StandardMaterial3D palette survives the glTF round-trip.
-	for child in model.find_children("*", "MeshInstance3D", true, false):
-		var instance := child as MeshInstance3D
-		if not instance.visible:
-			instance.free()
-			continue
-		if instance.mesh == null or instance.material_override == null:
-			continue
-		var mesh := instance.mesh.duplicate() as Mesh
-		for surface in mesh.get_surface_count():
-			mesh.surface_set_material(surface, instance.material_override)
-		instance.mesh = mesh
-		instance.material_override = null
-	# The kit already has bone tracks. Baking mesh node transforms would
-	# duplicate the clips and record stationary nodes instead of the poses.
-	if clips.is_empty():
-		model.player.free()
-	else:
-		var library := model.player.get_animation_library("")
-		for name in library.get_animation_list():
-			if String(name) not in clips:
-				library.remove_animation(name)
-	var doc := GLTFDocument.new()
-	var state := GLTFState.new()
-	state.bake_fps = fps
-	var err := doc.append_from_scene(model, state)
-	if err == OK:
-		err = doc.write_to_filesystem(state, path)
-	model.queue_free()
-	return err
+	return ModelExport.write_glb(model, path, clips, fps)
