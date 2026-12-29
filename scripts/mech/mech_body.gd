@@ -20,7 +20,7 @@ const ROLE_COLOUR := {
 }
 
 
-## Adds the skeleton and every part under [param parent]. Returns the skeleton.
+## Adds the skeleton under [param parent], with every part as its child. Returns the skeleton.
 static func build(parent: Node3D) -> Skeleton3D:
 	var skeleton := Skeleton3D.new()
 	skeleton.name = "Skeleton3D"
@@ -50,8 +50,9 @@ static func build(parent: Node3D) -> Skeleton3D:
 		item.name = part.name
 		item.mesh = _box_mesh(part.center, part.size, bind_of[part.bone], part.role)
 		item.skin = skin
-		item.skeleton = NodePath("../Skeleton3D")
-		parent.add_child(item)
+		item.skeleton = NodePath("..")
+		# Like the imported kit: skinned parts are children of the Skeleton3D.
+		skeleton.add_child(item)
 	return skeleton
 
 

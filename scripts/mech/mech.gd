@@ -1,10 +1,9 @@
 class_name Mech
 extends Node3D
-## Industrial mech built from the rigged reference model.
-##
-## [code]assets/mech/industrial_mech_rigged.glb[/code] carries a 16-bone skeleton
-## and baked clips (Idle, Walk, Jump, Punch, Shoot, Duck). [method rebuild]
-## instances it, recolours its parts from the colourway and toggles the optional
+## Industrial mech built in code. [MechBody] makes the 16-bone skeleton and the
+## 131 body parts, and [KitClips] holds the six clips (Idle, Walk, Jump, Punch,
+## Shoot, Duck) taken from the reference rigged GLB. [method rebuild] builds
+## them, recolours its parts from the colourway and toggles the optional
 ## parts (missile pods, cannon, hazard stripes, exhaust, ear fins). Motion plays
 ## through the model's own [AnimationPlayer], so the live preview, the sprite
 ## exporter and the GLB exporter all sample the same clips.
@@ -14,7 +13,8 @@ const MechParams := preload("res://scripts/mech/mech_params.gd")
 const Equipment := preload("res://scripts/mech/mech_equipment.gd")
 const Chassis := preload("res://scripts/mech/mech_chassis.gd")
 const Conversion := preload("res://scripts/mech/mech_transform.gd")
-const KIT := preload("res://assets/mech/industrial_mech_rigged.glb")
+const MechBody := preload("res://scripts/mech/mech_body.gd")
+const KitClips := preload("res://scripts/mech/kit_clips.gd")
 
 ## The model is about 4.6 units tall; this maps it to roughly 1.85 m.
 const KIT_SCALE := 0.4
@@ -91,17 +91,21 @@ func rebuild(p: Dictionary) -> void:
 
 	_apply_scale(p)
 
-	var root := KIT.instantiate() as Node3D
+	# Body, skeleton and clips are all built in code (MechBody, KitClips).
+	# The clip tracks point at world/Skeleton3D, so the player sits beside "world".
+	var root := Node3D.new()
+	root.name = "Root"
 	add_child(root)
-	var skeletons: Array = root.find_children("*", "Skeleton3D", true, false)
-	if not skeletons.is_empty():
-		skeleton = skeletons[0] as Skeleton3D
-
-	var players: Array = root.find_children("*", "AnimationPlayer", true, false)
-	if not players.is_empty():
-		player = players[0] as AnimationPlayer
-		player.animation_finished.connect(_on_animation_finished)
-		player.speed_scale = playback_speed
+	var world := Node3D.new()
+	world.name = "world"
+	root.add_child(world)
+	skeleton = MechBody.build(world)
+	player = AnimationPlayer.new()
+	player.name = "AnimationPlayer"
+	root.add_child(player)
+	player.add_animation_library("", KitClips.library())
+	player.animation_finished.connect(_on_animation_finished)
+	player.speed_scale = playback_speed
 
 	var cache := {}
 	var items := root.find_children("*", "MeshInstance3D", true, false)
