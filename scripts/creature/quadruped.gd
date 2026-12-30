@@ -275,7 +275,7 @@ func rebuild(p: Dictionary) -> void:
 	head_joint = pivot(body_root, Vector3(0, 0.36, 0.59 * length), "head_surface")
 	head_joint.scale = Vector3.ONE * hs
 	_joint_collar(head_joint, Vector3.ZERO, 0.23, primary)
-	_head(head_joint, Vector3(0, 0.13, 0.12), Vector3(0.43, 0.38, 0.38) * _head_shape(int(p.head)), primary)
+	oval(head_joint, Vector3(0, 0.13, 0.12), Vector3(0.43, 0.38, 0.38) * _head_shape(int(p.head)), primary, "head")
 	var snout := int(p.get("snout", 0))
 	var muzzle_depth: float = [0.23 + 0.045 * int(p.head), 0.15, 0.39, 0.25, 0.28][snout]
 	var muzzle_width: float = [0.27, 0.20, 0.20, 0.34, 0.18][snout]
@@ -706,7 +706,7 @@ func _build_alternate(p: Dictionary) -> void:
 	head_joint.scale = Vector3.ONE * float(p.head_size)
 	if archetype == 1:
 		_joint_collar(head_joint, Vector3(0, -0.09, 0), 0.23, primary)
-		_head(head_joint, Vector3(0, 0.12, 0), Vector3(0.40, 0.35, 0.38) * _head_shape(int(p.head)), primary)
+		oval(head_joint, Vector3(0, 0.12, 0), Vector3(0.40, 0.35, 0.38) * _head_shape(int(p.head)), primary, "head")
 		oval(head_joint, Vector3(0, -0.02, 0.31), Vector3(0.23, 0.15, 0.15 + 0.04 * int(p.snout)), secondary, "muzzle" if int(p.mouth) < 2 and archetype != 4 else "")
 	for side in [-1.0, 1.0]:
 		var eye_pos := Vector3(side * 0.19, 0.14, 0.29 if archetype == 1 else 0.17)
@@ -853,7 +853,7 @@ func _build_new(p: Dictionary) -> void:
 					part(wing, MeshFactory.sweep(Vector3.ZERO, tip * 0.33, tip * 0.66, tip, Vector4(0.055, 0.045, 0.025, 0.005)), Vector3.ZERO, Vector3.ONE, primary)
 	head_joint = pivot(body_root, Vector3(0, 0.20 if archetype == 6 else 0.36, 0.20 if archetype == 6 else 0.40 * length), "head_surface")
 	head_joint.scale = Vector3.ONE * float(p.head_size)
-	_head(head_joint, Vector3.ZERO, Vector3(0.34, 0.30, 0.34) * _head_shape(int(p.head)), primary)
+	oval(head_joint, Vector3.ZERO, Vector3(0.34, 0.30, 0.34) * _head_shape(int(p.head)), primary, "head")
 	oval(head_joint, Vector3(0, -0.09, 0.28), Vector3(0.18, 0.11, 0.19 + 0.025 * int(p.snout)), secondary, "muzzle" if int(p.mouth) < 2 and archetype != 4 else "")
 	_build_jaw(Vector3(0, -0.15, 0.20), 0.14, 0.23 if archetype == 4 else 0.17, accent if archetype == 4 else secondary, int(p.mouth), Vector3(0, -0.09, 0.28), Vector3(0.18, 0.11, 0.19 + 0.025 * int(p.snout)))
 	if archetype == 4:
@@ -893,21 +893,6 @@ func _animate_new() -> void:
 		segments[i].rotation.y = sin(phase - i * 0.65) * (0.22 if moving else 0.035)
 	head_joint.rotation.x = sin(clock * 5.0) * 0.22 if motion == "Bite" else 0.0
 	tail_joint.rotation.y = sin(clock * 3.0) * 0.20
-
-# Heads taper: a wider cranium, a narrower jaw and a flatter crown. The
-# profile stays inside the same ellipsoid so eye and ear anchors still hold.
-func _head(parent: Node3D, center: Vector3, radii: Vector3, color: Color) -> void:
-	var rows: Array = []
-	for i in range(13):
-		# Rows must rise in y: the skin searches them by height.
-		var theta := PI * (1.0 - float(i) / 12.0)
-		var t := cos(theta)
-		var w := maxf(0.001, sin(theta))
-		var jaw := lerpf(1.0, 0.8, smoothstep(0.0, 1.0, -t))
-		var crown := lerpf(1.0, 0.92, smoothstep(0.0, 1.0, t))
-		rows.append(Vector4(radii.x * w * jaw * crown, radii.y * t, radii.z * w * jaw * crown, 0.0))
-	part(parent, MeshFactory.profile(rows, 32), center, Vector3.ONE, color, "head")
-
 
 func _head_shape(style: int) -> Vector3:
 	match style:
@@ -1236,7 +1221,7 @@ func _build_special(p: Dictionary) -> void:
 				_organic_limb(hip, Vector3(side * 0.16, -0.32 * leg, 0.16), 0.15, 0.045, 1.2, accent)
 	head_joint = pivot(body_root, Vector3(0, 0.40 if archetype == 9 else 0.06, 0.39 * length if archetype != 9 else 0.10), "head_surface")
 	head_joint.scale = Vector3.ONE * float(p.head_size)
-	_head(head_joint, Vector3.ZERO, Vector3(0.30, 0.28, 0.30) * _head_shape(int(p.head)), primary)
+	oval(head_joint, Vector3.ZERO, Vector3(0.30, 0.28, 0.30) * _head_shape(int(p.head)), primary, "head")
 	oval(head_joint, Vector3(0, -0.09, 0.23), Vector3(0.16, 0.10, 0.12 + 0.025 * int(p.snout)), secondary, "muzzle" if int(p.mouth) < 2 and archetype != 4 else "")
 	_build_jaw(Vector3(0, -0.14, 0.18), 0.13, 0.14, secondary, int(p.mouth), Vector3(0, -0.09, 0.23), Vector3(0.16, 0.10, 0.12 + 0.025 * int(p.snout)))
 	for side in [-1.0, 1.0]:
