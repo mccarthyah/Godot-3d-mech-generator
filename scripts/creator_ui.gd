@@ -15,17 +15,18 @@ const Wardrobe = preload("res://scripts/wardrobe_catalog.gd")
 const SpriteDialog = preload("res://scripts/sprite_dialog.gd")
 const Switcher = preload("res://scripts/studio_switcher.gd")
 const Looks = preload("res://scripts/character_looks.gd")
+const StudioKit = preload("res://scripts/common/studio_kit.gd")
 const DYES = Looks.DYES
 const LEATHERS = Looks.LEATHERS
 const PANEL_RIGHT := 0.27
 const PANEL_MIN_WIDTH := 320.0
 const VIEWS_TOP := 0.93
-const SECTION_COLOR := Color("70d6cd")
-const TEXT_COLOR := Color(0.84, 0.87, 0.93)
+const SECTION_COLOR := Color("77e2d2")
+const TEXT_COLOR := Color("c5d5dd")
 const MUTED_COLOR := Color(0.6, 0.64, 0.73)
-const PRIMARY_COLOR := Color("14757c")
-const PRIMARY_HOVER := Color("16888d")
-const PRIMARY_PRESSED := Color("106068")
+const PRIMARY_COLOR := Color("136d6e")
+const PRIMARY_HOVER := Color("177b7d")
+const PRIMARY_PRESSED := Color("0f5a5b")
 
 const PREVIEWS := ["idle", "walk", "jump", "crouch", "wave", "fight_idle"] + Character.Motion.STRIKES + [""]
 const SHORTCUTS := [KEY_1, KEY_3, KEY_4, KEY_5, KEY_2, KEY_F, KEY_J, KEY_K, KEY_L, KEY_U,
@@ -220,22 +221,17 @@ func _size_for_touch(node: Node, touch: bool) -> void:
 		if not node.has_meta("compact"):
 			node.set_meta("compact", node.custom_minimum_size)
 		var size_needed: Vector2 = node.get_meta("compact")
-		if touch:
-			size_needed.y = maxf(size_needed.y, TOUCH_HEIGHT)
-			if node.has_meta("swatch"):
+		if node.has_meta("swatch"):
+			if touch:
+				size_needed.y = maxf(size_needed.y, TOUCH_HEIGHT)
 				size_needed.x = 38.0
+		else:
+			size_needed.y = maxf(size_needed.y, StudioKit.CONTROL_MIN)
 		node.custom_minimum_size = size_needed
 	elif node is ScrollContainer:
 		node.scroll_deadzone = 12 if touch else 0
 	if node is HSlider:
-		if touch:
-			var track := StyleBoxFlat.new()
-			track.bg_color = Color("536681")
-			track.content_margin_top = 5
-			track.content_margin_bottom = 5
-			node.add_theme_stylebox_override("slider", track)
-		else:
-			node.remove_theme_stylebox_override("slider")
+		StudioKit.control(node)
 	for child in node.get_children():
 		_size_for_touch(child, touch)
 
@@ -286,7 +282,9 @@ func set_params(new_params: CharacterParams) -> void:
 
 func _build() -> void:
 	_panel = PanelContainer.new()
-	_panel.add_theme_stylebox_override("panel", _flat(Color("111d30"), 16))
+	var background := StudioKit.box(StudioKit.PANEL_FILL, 12)
+	background.set_corner_radius_all(14)
+	_panel.add_theme_stylebox_override("panel", background)
 	# Narrow windows would otherwise cut off the controls.
 	_panel.custom_minimum_size.x = PANEL_MIN_WIDTH
 	_place_side_panel()
@@ -336,7 +334,7 @@ func _build() -> void:
 		var button := _button("%s  %d HP" % [id.capitalize(), stats.health], _soldier_kit.bind(id))
 		button.name = id.capitalize() + "Kit"
 		button.tooltip_text = "Enemy defaults in Character Forge · %d HP · speed %.1f" % [stats.health, stats.speed]
-		button.add_theme_font_size_override("font_size", 14)
+		button.add_theme_font_size_override("font_size", StudioKit.CONTROL_FONT)
 		button.custom_minimum_size.y = 36
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var style := _flat(Color("21324a"), 6)
@@ -409,7 +407,7 @@ func _build_tabs() -> void:
 		button.toggle_mode = true
 		button.focus_mode = Control.FOCUS_NONE
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.add_theme_stylebox_override("pressed", _flat(PRIMARY_COLOR, 6))
+		button.add_theme_stylebox_override("pressed", _flat(StudioKit.BUTTON_ON, 6))
 		_tab_grid.add_child(button)
 		_tab_buttons[tab] = button
 
@@ -460,7 +458,7 @@ func _build_motion_panel() -> void:
 	gutter.minimum_size_changed.connect(fit)
 	var title := Label.new()
 	title.text = "ANIMATIONS"
-	title.add_theme_font_size_override("font_size", 14)
+	title.add_theme_font_size_override("font_size", StudioKit.CONTROL_FONT)
 	title.add_theme_color_override("font_color", SECTION_COLOR)
 	panel.add_child(title)
 	var grid := _motion_grid(panel)
@@ -469,7 +467,7 @@ func _build_motion_panel() -> void:
 		if clip == "fight_idle":
 			var heading := Label.new()
 			heading.text = "FIGHT"
-			heading.add_theme_font_size_override("font_size", 14)
+			heading.add_theme_font_size_override("font_size", StudioKit.CONTROL_FONT)
 			heading.add_theme_color_override("font_color", SECTION_COLOR)
 			panel.add_child(heading)
 			grid = _motion_grid(panel)
@@ -482,7 +480,7 @@ func _build_motion_panel() -> void:
 		button.toggle_mode = true
 		button.focus_mode = Control.FOCUS_NONE
 		for state: String in ["normal", "hover", "pressed", "hover_pressed"]:
-			var color := PRIMARY_COLOR if "pressed" in state else Color("132239")
+			var color := StudioKit.BUTTON_ON if "pressed" in state else StudioKit.BUTTON_FILL
 			if "hover" in state:
 				color = color.lightened(0.08)
 			var box := _flat(color, 9)
@@ -491,7 +489,7 @@ func _build_motion_panel() -> void:
 		var key := Label.new()
 		key.text = OS.get_keycode_string(SHORTCUTS[i])
 		key.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		key.add_theme_font_size_override("font_size", 14)
+		key.add_theme_font_size_override("font_size", StudioKit.CONTROL_FONT)
 		key.add_theme_color_override("font_color", TEXT_COLOR)
 		button.add_child(key)
 		key.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
@@ -709,6 +707,7 @@ func _build_preset_section() -> void:
 	_section("Presets")
 	var row := HBoxContainer.new()
 	_slot_button = OptionButton.new()
+	StudioKit.control(_slot_button)
 	_slot_button.add_item("A", 0)
 	_slot_button.add_item("B", 1)
 	_slot_button.add_item("C", 2)
@@ -753,7 +752,7 @@ func _build_footer() -> void:
 	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hint.anchor_left = 0.295
 	hint.anchor_top = 0.945
-	hint.add_theme_font_size_override("font_size", 14)
+	hint.add_theme_font_size_override("font_size", StudioKit.CONTROL_FONT)
 	hint.add_theme_color_override("font_color", TEXT_COLOR)
 	add_child(hint)
 	var place_hint := func():
@@ -787,7 +786,7 @@ func _place_views() -> void:
 func _section(title: String) -> void:
 	var label := Label.new()
 	label.text = title.to_upper()
-	label.add_theme_font_size_override("font_size", 14)
+	label.add_theme_font_size_override("font_size", StudioKit.CONTROL_FONT)
 	label.add_theme_color_override("font_color", SECTION_COLOR)
 	_content.add_child(label)
 	_content.add_child(HSeparator.new())
@@ -806,6 +805,7 @@ func _slider(title: String, min_value: float, max_value: float, step: float, pro
 	row.add_child(value_label)
 
 	var slider := HSlider.new()
+	StudioKit.control(slider)
 	slider.min_value = min_value
 	slider.max_value = max_value
 	slider.step = step
@@ -860,6 +860,7 @@ func _wardrobe_row(title: String, prop: String, catalog: Dictionary) -> void:
 	var values: Array[String] = []
 	values.assign(catalog.keys())
 	var option := OptionButton.new()
+	StudioKit.control(option)
 	option.name = prop.capitalize() + "Style"
 	option.fit_to_longest_item = false
 	option.clip_text = true
@@ -873,7 +874,7 @@ func _wardrobe_row(title: String, prop: String, catalog: Dictionary) -> void:
 	for button in [prev, next]:
 		_cycle_buttons.append(button)
 		button.custom_minimum_size = Vector2(29, 36)
-		button.add_theme_stylebox_override("normal", _flat(Color("223550"), 6))
+		button.add_theme_stylebox_override("normal", _flat(StudioKit.BUTTON_FILL, 6))
 		button.add_theme_stylebox_override("hover", _flat(PRIMARY_HOVER, 6))
 	prev.tooltip_text = "Previous " + title.to_lower()
 	next.tooltip_text = "Next " + title.to_lower()
@@ -900,6 +901,7 @@ func _option(title: String, prop: String, labels: Array[String], values: Array[S
 
 	var option := OptionButton.new()
 	option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	StudioKit.control(option)
 	for i in labels.size():
 		option.add_item(labels[i], i)
 	var index := values.find(_params.get(prop))
@@ -917,6 +919,7 @@ func _button(text: String, callable: Callable) -> Button:
 	var button := Button.new()
 	button.text = text
 	button.pressed.connect(callable)
+	StudioKit.control(button)
 	return button
 
 

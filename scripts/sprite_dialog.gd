@@ -1,4 +1,6 @@
 extends Window
+
+const StudioKit = preload("res://scripts/common/studio_kit.gd")
 ## Choose a set, render once, then reveal the desktop ZIP or download it on Web.
 const Baker = preload("res://addons/character_forge/sprite_baker.gd")
 const SETS := {
@@ -79,7 +81,7 @@ func _ready() -> void:
 	_custom.max_value = Baker.MAX_PIXELS
 	_custom.value = 96
 	_custom.suffix = "px"
-	_custom.custom_minimum_size.y = 44
+	StudioKit.control(_custom)
 	_custom.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_custom.value_changed.connect(_describe.unbind(1))
 	_settings.add_child(_custom)
@@ -87,7 +89,7 @@ func _ready() -> void:
 	_angle = _choice("Camera angle", ["Level  /  0°", "Raised  /  20°", "Overhead  /  35°", "Custom…"], 1)
 	_elevation_label = _label(_settings, "Elevation (0–90°)", 16, Color("d5dfef"))
 	_elevation = SpinBox.new()
-	_elevation.custom_minimum_size.y = 44
+	StudioKit.control(_elevation)
 	_elevation.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_elevation.max_value = 90
 	_elevation.value = 45
@@ -107,7 +109,7 @@ func _ready() -> void:
 	if not OS.has_feature("web"):
 		_label(_settings, "Output folder", 16, Color("d5dfef"))
 		var folder_row := HBoxContainer.new()
-		folder_row.custom_minimum_size.y = 44
+		folder_row.custom_minimum_size.y = StudioKit.CONTROL_MIN
 		folder_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_settings.add_child(folder_row)
 		_folder = LineEdit.new()
@@ -120,6 +122,7 @@ func _ready() -> void:
 		_folder.text_changed.connect(func(path: String): _folder.tooltip_text = path)
 		folder_row.add_child(_folder)
 		var browse := Button.new()
+		StudioKit.control(browse)
 		browse.text = "Browse"
 		folder_row.add_child(browse)
 		browse.pressed.connect(_browse_folder)
@@ -132,7 +135,8 @@ func _ready() -> void:
 	row.add_theme_constant_override("separation", 12)
 	body.add_child(row)
 	_back = Button.new()
-	_back.custom_minimum_size = Vector2(90, 48)
+	StudioKit.control(_back)
+	_back.custom_minimum_size.x = 90
 	_back.pressed.connect(_back_pressed)
 	row.add_child(_back)
 	_action = Button.new()
@@ -143,7 +147,7 @@ func _ready() -> void:
 		style.set_corner_radius_all(6)
 		style.bg_color = Color("16888d") if state == "hover" else Color("14757c")
 		_action.add_theme_stylebox_override(state, style)
-	_action.custom_minimum_size.y = 48
+	StudioKit.control(_action)
 	row.add_child(_action)
 	get_parent().get_viewport().size_changed.connect(_fit_window)
 	_fit_window()
@@ -178,11 +182,9 @@ func _choice(caption: String, options: Array, initial: int) -> OptionButton:
 	var choice := OptionButton.new()
 	choice.fit_to_longest_item = false
 	choice.clip_text = true
-	choice.add_theme_font_size_override("font_size", 17)
-	choice.get_popup().add_theme_font_size_override("font_size", 17)
 	choice.get_popup().add_theme_constant_override("v_separation", 16)
 	choice.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	choice.custom_minimum_size.y = 44
+	StudioKit.control(choice)
 	for option in options:
 		choice.add_item(option)
 	choice.select(initial)

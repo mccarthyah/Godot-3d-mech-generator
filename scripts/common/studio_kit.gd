@@ -16,6 +16,8 @@ const BUTTON_HOVER := Color("324a62")
 const BUTTON_ON := Color("136d6e")
 const BUTTON_ON_HOVER := Color("177b7d")
 const FONT_SIZE := CONTROL_FONT
+const PANEL_FILL := Color("101c2c")
+const SLIDER_TRACK := Color("536681")
 
 
 ## Rounded panel background with a content margin.
@@ -36,20 +38,42 @@ static func button(parent: Control, title: String, action: Callable, toggle := f
 	b.custom_minimum_size.y = TOUCH_MIN
 	b.toggle_mode = toggle
 	b.focus_mode = Control.FOCUS_NONE
-	b.add_theme_font_size_override("font_size", FONT_SIZE)
-	b.add_theme_stylebox_override("normal", box(BUTTON_FILL))
-	b.add_theme_stylebox_override("hover", box(BUTTON_HOVER))
-	b.add_theme_stylebox_override("pressed", box(BUTTON_ON))
-	b.add_theme_stylebox_override("hover_pressed", box(BUTTON_ON_HOVER))
+	style_button(b)
 	b.pressed.connect(action)
 	parent.add_child(b)
 	return b
 
 
-## Applies the shared control size and font to any existing control.
+## Shared button look. Only fills states the caller has not styled already.
+static func style_button(b: Button) -> void:
+	b.add_theme_font_size_override("font_size", FONT_SIZE)
+	var states := {"normal": BUTTON_FILL, "hover": BUTTON_HOVER, "pressed": BUTTON_ON, "hover_pressed": BUTTON_ON_HOVER}
+	for state in states:
+		if not b.has_theme_stylebox_override(state):
+			b.add_theme_stylebox_override(state, box(states[state]))
+
+
+## Shared popup-menu look for an OptionButton's list.
+static func style_popup(menu: PopupMenu) -> void:
+	menu.add_theme_font_size_override("font_size", CONTROL_FONT)
+	menu.add_theme_stylebox_override("panel", box(PANEL_FILL, 6))
+	menu.add_theme_stylebox_override("hover", box(BUTTON_HOVER))
+
+
+## Applies the shared control size, font and look to any existing control.
 static func control(c: Control) -> void:
 	c.custom_minimum_size.y = maxf(c.custom_minimum_size.y, CONTROL_MIN)
 	c.add_theme_font_size_override("font_size", CONTROL_FONT)
+	if c is Button:
+		style_button(c)
+	if c is OptionButton:
+		style_popup(c.get_popup())
+	if c is HSlider:
+		var track := StyleBoxFlat.new()
+		track.bg_color = SLIDER_TRACK
+		track.content_margin_top = 4
+		track.content_margin_bottom = 4
+		c.add_theme_stylebox_override("slider", track)
 
 
 ## Caption label in the shared colour.
