@@ -11,7 +11,7 @@ const OPTIONS := {
  "archetype": ["Quadruped", "Biped", "Blob", "Floating", "Avian", "Dragon", "Serpentine", "Aquatic", "Insectoid", "Plant"],
  "element": ["Neutral", "Fire", "Water", "Nature", "Electric", "Ice", "Earth", "Shadow", "Light", "Crystal", "Poison"],
  "wings": ["Feathered", "Membrane", "Fin"],
- "surface": ["Matte", "Glossy", "Metallic", "Luminous", "Fur", "Scales", "Amphibian", "Chitin", "Bark", "Leaf", "Stone", "Crystal"],
+ "surface": ["Matte", "Glossy", "Metallic", "Luminous", "Fur", "Scales", "Amphibian", "Chitin", "Bark", "Leaf", "Stone", "Crystal", "Tissue"],
  "body": ["Slender", "Balanced", "Compact", "Heavy"],
  "head": ["Round", "Broad", "Fox", "Wolf"],
  "ears": ["Round", "Cat", "Pointed", "Long"],
