@@ -56,35 +56,6 @@ var tab_scrolls: Dictionary = {}
 var active_category := "Anatomy"
 var swatch_grids: Array[GridContainer] = []
 
-## The window outlives this scene, so hand it back as it was.
-var root_scale: Array = []
-func _exit_tree() -> void:
-	if root_scale.is_empty():
-		return
-	var root := get_tree().root
-	# Restoring the scale resizes the window, which this studio should ignore.
-	root.size_changed.disconnect(_on_viewport_size_changed)
-	root.content_scale_mode = root_scale[0]
-	root.content_scale_size = root_scale[1]
-	root.content_scale_factor = root_scale[2]
-
-
-# Match the Character Studio's logical-point scaling.
-func _sync_web_ui_scale() -> void:
-	var root := get_tree().root
-	root_scale = [root.content_scale_mode, root.content_scale_size, root.content_scale_factor]
-	var factor := 1.0
-	if OS.has_feature("web"):
-		factor = float(JavaScriptBridge.eval("window.devicePixelRatio || 1"))
-	elif OS.has_feature("ios"):
-		factor = DisplayServer.screen_get_scale()
-	if factor > 1.0:
-		var window := get_tree().root
-		window.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
-		window.content_scale_size = Vector2i.ZERO
-		window.content_scale_factor = factor
-
-
 func _ready() -> void:
 	var env := Environment.new()
 	studio_env = env
@@ -124,7 +95,6 @@ func _ready() -> void:
 	camera.current = true
 	camera.fov = 38
 	_update_camera()
-	_sync_web_ui_scale()
 	var session: Dictionary = Switcher.sessions.get(Switcher.CREATURE, {})
 	if not session.is_empty():
 		design.values = session.values

@@ -55,18 +55,17 @@ func _run() -> void:
 	ui._sliders.build.value = 0.9
 	var look := ui.get_params().to_dict()
 
-	var scale := [root.content_scale_mode, root.content_scale_size, root.content_scale_factor]
 	var creature := await _open(ui.switcher, Switcher.CREATURE)
 	_check(creature.history.is_empty(), "Creature starts with undo history")
 	creature.design.apply_preset(9)
 	creature._sync_controls()
 	var beast: Dictionary = creature.design.values.duplicate(true)
-	# High-density browsers scale the window for this studio only.
+	# High-density browsers scale the whole window; every studio applies the same rule.
 	root.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	root.content_scale_factor = 2.0
 
 	mech = await _open(creature.heading, Switcher.MECH)
-	_check([root.content_scale_mode, root.content_scale_size, root.content_scale_factor] == scale, "Window scale leaked")
+	_check(is_equal_approx(root.content_scale_factor, 2.0), "Switching studios changed the window scale")
 	_check(mech.params.to_dict() == edited, "Mech design lost")
 	_check(is_equal_approx(mech.controls.height.value, 0.95), "Mech controls out of date")
 	var steps: int = mech.history.size()

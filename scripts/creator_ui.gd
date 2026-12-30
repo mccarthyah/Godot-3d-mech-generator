@@ -59,7 +59,6 @@ var _motion_grids: Array[GridContainer] = []
 var _key_labels: Array[Label] = []
 var _views: HBoxContainer
 var _hint: Label
-var _root_scale: Array = []
 var _motion_buttons: Dictionary = {}
 var _character: Character = null
 var _params := CharacterParams.new()
@@ -99,7 +98,6 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_build()
 	var window := get_window()
-	_root_scale = [window.content_scale_mode, window.content_scale_size, window.content_scale_factor]
 	window.size_changed.connect(_fit_window)
 	_fit_window()
 
@@ -108,9 +106,6 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	var window := get_window()
 	window.size_changed.disconnect(_fit_window)
-	window.content_scale_mode = _root_scale[0]
-	window.content_scale_size = _root_scale[1]
-	window.content_scale_factor = _root_scale[2]
 
 
 # --- Portrait -----------------------------------------------------------
@@ -121,16 +116,9 @@ func _fit_window() -> void:
 	if not web and not OS.has_feature("mobile"):
 		return
 	var window := get_window()
+	StudioKit.fit_window(window)
 	var pixels := Vector2(window.size)
-	var portrait := pixels.y > pixels.x
-	var density := float(JavaScriptBridge.eval("window.devicePixelRatio || 1")) if web else DisplayServer.screen_get_scale()
-	var wanted := pixels.x / SHEET_WIDTH if portrait else minf(pixels.x / 1280.0, pixels.y / 720.0)
-	var factor := clampf(wanted, 1.0, maxf(1.0, density))
-	if not is_equal_approx(window.content_scale_factor, factor):
-		window.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
-		window.content_scale_size = Vector2i.ZERO
-		window.content_scale_factor = factor # Calls back here once applied.
-	_apply_layout(portrait)
+	_apply_layout(pixels.y > pixels.x)
 
 
 func get_sheet() -> float:

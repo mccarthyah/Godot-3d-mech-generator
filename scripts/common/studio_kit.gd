@@ -18,6 +18,8 @@ const BUTTON_ON_HOVER := Color("16888d")
 const FONT_SIZE := CONTROL_FONT
 const PANEL_FILL := Color("111d30")
 const SLIDER_TRACK := Color("536681")
+## Portrait sheet width, in points, that the controls are sized for.
+const SHEET_WIDTH := 500.0
 
 
 ## Rounded panel background with a content margin.
@@ -74,6 +76,23 @@ static func control(c: Control) -> void:
 		track.content_margin_top = 4
 		track.content_margin_bottom = 4
 		c.add_theme_stylebox_override("slider", track)
+
+
+## Scales the whole window on phones and browsers so every studio's controls
+## come out the same physical size. Desktop windows keep their own size.
+static func fit_window(window: Window) -> void:
+	var web := OS.has_feature("web")
+	if not web and not OS.has_feature("mobile"):
+		return
+	var pixels := Vector2(window.size)
+	var portrait := pixels.y > pixels.x
+	var density := float(JavaScriptBridge.eval("window.devicePixelRatio || 1")) if web else DisplayServer.screen_get_scale()
+	var wanted := pixels.x / SHEET_WIDTH if portrait else minf(pixels.x / 1280.0, pixels.y / 720.0)
+	var factor := clampf(wanted, 1.0, maxf(1.0, density))
+	if not is_equal_approx(window.content_scale_factor, factor):
+		window.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+		window.content_scale_size = Vector2i.ZERO
+		window.content_scale_factor = factor
 
 
 ## Caption label in the shared colour.

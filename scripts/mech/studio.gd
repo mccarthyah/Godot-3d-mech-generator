@@ -750,7 +750,6 @@ func _apply_layout(portrait: bool) -> void:
 	nav_grid.visible = true
 	page_picker.visible = false
 	nav_grid.columns = 3
-	ui_scale = _ui_scale_for(portrait)
 	for grid in swatch_grids:
 		grid.columns = 4 if portrait else 5
 	_size_menu(studio_panel, ui_scale)
@@ -763,16 +762,6 @@ func _bind_slider_value(slider: HSlider, label: Label) -> void:
 	label.text = "%s   %.2f" % [title, slider.value]
 	slider.value_changed.connect(func(value: float): label.text = "%s   %.2f" % [title, value])
 	label.set_meta("slider_title", title)
-
-
-## Touch-friendly scale: phones and tablets get larger text, taller controls
-## and wider scrollbars. Desktop keeps the compact sizes.
-func _ui_scale_for(portrait: bool) -> float:
-	var touch := DisplayServer.is_touchscreen_available() or OS.has_feature("mobile") \
-		or OS.has_feature("web_android") or OS.has_feature("web_ios")
-	if touch:
-		return 1.35 if portrait else 1.2
-	return 1.15 if portrait else 1.0
 
 
 ## Applies [param scale] to every control under [param node]. Font sizes and

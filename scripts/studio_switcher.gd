@@ -2,6 +2,7 @@ extends OptionButton
 ## Studio title that doubles as the menu for moving between the creators.
 ## Each studio's design and undo history are kept until the app closes.
 
+const StudioKit = preload("res://scripts/common/studio_kit.gd")
 const MECH := "res://scenes/mech_studio.tscn"
 const CHARACTER := "res://scenes/main.tscn"
 const CREATURE := "res://scenes/creature_studio.tscn"
@@ -9,6 +10,16 @@ const ALIEN := "res://scenes/alien_studio.tscn"
 ## Paths rather than preloads: every one of these scenes contains this menu.
 const STUDIOS := {MECH: "Mech Studio", CHARACTER: "Character Creator", CREATURE: "Creature Studio",
 	ALIEN: "Alien Generator"}
+
+func _ready() -> void:
+	_fit()
+	# A method on this node, so the connection ends when this studio is freed.
+	get_window().size_changed.connect(_fit)
+
+
+func _fit() -> void:
+	StudioKit.fit_window(get_window())
+
 
 ## Scene path -> the state that studio returned from its capture callback.
 static var sessions := {}
