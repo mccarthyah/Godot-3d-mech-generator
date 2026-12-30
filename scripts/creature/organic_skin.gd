@@ -103,6 +103,9 @@ func build(root: Node3D, sources: Array[MeshInstance3D], options: Dictionary) ->
 		item.name = "Skin_%d" % int(style)
 		item.mesh = meshes[style]
 		var mat := (source_materials[style] as StandardMaterial3D).duplicate() as StandardMaterial3D
+		# Use the baked rest-pose UVs; triplanar would slide the pattern as the skin moves.
+		if mat.albedo_texture != null:
+			mat.uv1_triplanar = false
 		mat.albedo_color = Color.WHITE
 		mat.vertex_color_use_as_albedo = true
 		item.material_override = mat
@@ -426,10 +429,13 @@ func _make_arrays(options: Dictionary) -> Dictionary:
 		var bi := PackedInt32Array()
 		var we := PackedFloat32Array()
 		var ix := PackedInt32Array()
+		var uv := PackedVector2Array()
 		for old in groups[style]:
 			if not remap.has(old):
 				remap[old] = v.size()
 				v.append(pts[old])
+				# Rest-pose planar UV: the pattern stays on the flesh as bones move it.
+				uv.append(Vector2(pts[old].x + 0.5 * pts[old].z, pts[old].y))
 				n.append(normals[old])
 				col.append(colors[old])
 				for j in 4:
@@ -444,6 +450,7 @@ func _make_arrays(options: Dictionary) -> Dictionary:
 		arrays[Mesh.ARRAY_BONES] = bi
 		arrays[Mesh.ARRAY_WEIGHTS] = we
 		arrays[Mesh.ARRAY_INDEX] = ix
+		arrays[Mesh.ARRAY_TEX_UV] = uv
 		var mesh := ArrayMesh.new()
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
 		meshes[style] = mesh
