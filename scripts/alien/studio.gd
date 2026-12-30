@@ -2,6 +2,7 @@ extends Node3D
 const Alien = preload("res://scripts/alien/alien.gd")
 const Design = preload("res://scripts/alien/design.gd")
 const Switcher = preload("res://scripts/studio_switcher.gd")
+const StudioKit = preload("res://scripts/common/studio_kit.gd")
 const Pinch = preload("res://scripts/pinch_zoom.gd")
 const ACCENT := Color("77e2d2")
 const PANELS := ["Anatomy","Surface","Motion","Files"]
@@ -271,45 +272,16 @@ func _play(clip: String) -> void:
 
 
 func _box(color: Color, pad := 6) -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = color
-	style.set_corner_radius_all(7)
-	style.set_content_margin_all(pad)
-	return style
-
+	return StudioKit.box(color, pad)
 
 func _button(parent: Control, title: String, action: Callable, toggle := false) -> Button:
-	var b := Button.new()
-	b.text = title
-	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	b.custom_minimum_size.y = 39
-	b.toggle_mode = toggle
-	b.focus_mode = Control.FOCUS_NONE
-	b.add_theme_font_size_override("font_size",15)
-	b.add_theme_stylebox_override("normal",_box(Color("203047")))
-	b.add_theme_stylebox_override("hover",_box(Color("324a62")))
-	b.add_theme_stylebox_override("pressed",_box(Color("136d6e")))
-	b.add_theme_stylebox_override("hover_pressed",_box(Color("177b7d")))
-	b.pressed.connect(action)
-	parent.add_child(b)
-	return b
-
+	return StudioKit.button(parent, title, action, toggle)
 
 func _label(parent: Control, text: String) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.add_theme_font_size_override("font_size",15)
-	label.add_theme_color_override("font_color",Color("c5d5dd"))
-	parent.add_child(label)
-	return label
-
+	return StudioKit.label(parent, text)
 
 func _row(parent: Control) -> HBoxContainer:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation",6)
-	parent.add_child(row)
-	return row
-
+	return StudioKit.row(parent)
 
 func _build_ui() -> void:
 	var layer := CanvasLayer.new()
@@ -397,7 +369,7 @@ func _build_ui() -> void:
 	rate.max_value = 2.0
 	rate.step = 0.05
 	rate.value = 1.0
-	rate.custom_minimum_size.y = 36
+	rate.custom_minimum_size.y = StudioKit.TOUCH_MIN
 	rate.value_changed.connect(func(value): speed = value)
 	movement.add_child(rate)
 	pause_button = _button(movement,"Pause",func():
@@ -444,7 +416,7 @@ func _option(box: Control, title: String, key: String, items: Array) -> void:
 	var row := _row(box)
 	_label(row,title).custom_minimum_size.x = 104
 	var option := OptionButton.new()
-	option.custom_minimum_size.y = 38
+	option.custom_minimum_size.y = StudioKit.TOUCH_MIN
 	option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for item in items:
 		option.add_item(item)
@@ -461,7 +433,7 @@ func _slider(box: Control, key: String) -> void:
 	slider.max_value = Design.LIMITS[key][1]
 	slider.step = 0.01
 	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	slider.custom_minimum_size.y = 32
+	slider.custom_minimum_size.y = StudioKit.TOUCH_MIN
 	slider.value_changed.connect(_edit.bind(key))
 	row.add_child(slider)
 	controls[key] = slider
