@@ -4,14 +4,18 @@ extends RefCounted
 ## Controls use the same look and touch sizing so the four studios feel alike
 ## and stay usable on phones.
 
-## Smallest height for a touch target, in pixels.
-const TOUCH_MIN := 44.0
+## One control standard for every studio: tall enough for a thumb and large
+## text for readability. Every button, option, slider and picker uses it.
+const CONTROL_MIN := 54.0
+const CONTROL_FONT := 18
+## Smallest height for a touch target, in pixels (same as the control standard).
+const TOUCH_MIN := CONTROL_MIN
 const LABEL_COLOR := Color("c5d5dd")
 const BUTTON_FILL := Color("203047")
 const BUTTON_HOVER := Color("324a62")
 const BUTTON_ON := Color("136d6e")
 const BUTTON_ON_HOVER := Color("177b7d")
-const FONT_SIZE := 15
+const FONT_SIZE := CONTROL_FONT
 
 
 ## Rounded panel background with a content margin.
@@ -40,6 +44,12 @@ static func button(parent: Control, title: String, action: Callable, toggle := f
 	b.pressed.connect(action)
 	parent.add_child(b)
 	return b
+
+
+## Applies the shared control size and font to any existing control.
+static func control(c: Control) -> void:
+	c.custom_minimum_size.y = maxf(c.custom_minimum_size.y, CONTROL_MIN)
+	c.add_theme_font_size_override("font_size", CONTROL_FONT)
 
 
 ## Caption label in the shared colour.

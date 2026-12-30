@@ -234,10 +234,8 @@ func _label(box: VBoxContainer, title: String) -> Label:
 	return label
 
 
-func _style_control(c: Control, min_h: float = 54.0, font_sz: int = 18) -> void:
-	c.custom_minimum_size.y = maxf(c.custom_minimum_size.y, min_h)
-	if font_sz > 0:
-		c.add_theme_font_size_override("font_size", font_sz)
+func _style_control(c: Control) -> void:
+	StudioKit.control(c)
 
 
 func _build_ui() -> void:
@@ -281,7 +279,7 @@ func _build_ui() -> void:
 	for title in ["Undo", "Redo", "Reset"]:
 		var action := Button.new()
 		action.text = title
-		_style_control(action, 42.0, 15)
+		StudioKit.control(action)
 		action.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		header_bar.add_child(action)
 		action.pressed.connect(func():
@@ -433,7 +431,7 @@ func _play_clip(clip: String) -> void:
 func _build_body(box: VBoxContainer) -> void:
 	var dice_top := Button.new()
 	dice_top.text = "Randomize build"
-	dice_top.custom_minimum_size.y = 56
+	dice_top.custom_minimum_size.y = StudioKit.CONTROL_MIN
 	dice_top.add_theme_font_size_override("font_size", 20)
 	box.add_child(dice_top)
 	dice_top.pressed.connect(_randomize)
@@ -461,7 +459,7 @@ func _build_body(box: VBoxContainer) -> void:
 	for key in MechParams.RANGES:
 		control_labels[key] = _label(box, "Armour size" if key == "armor_scale" else key.capitalize())
 		var slider := HSlider.new()
-		slider.custom_minimum_size.y = 52
+		slider.custom_minimum_size.y = StudioKit.CONTROL_MIN
 		slider.min_value = MechParams.RANGES[key][0]
 		slider.max_value = MechParams.RANGES[key][1]
 		slider.step = 0.01
@@ -493,7 +491,7 @@ func _build_style(box: VBoxContainer) -> void:
 		for title in MechParams.STYLE_OPTIONS[key]:
 			option.add_item(title)
 		option.select(int(params.values[key]))
-		_style_control(option, 54.0, 18)
+		StudioKit.control(option)
 		box.add_child(option)
 		controls[key] = option
 		option.item_selected.connect(func(index: int):
@@ -509,7 +507,7 @@ func _build_appearance(box: VBoxContainer) -> void:
 		control_labels[key] = _label(box, COLOUR_TITLES[key])
 		var picker := ColorPickerButton.new()
 		picker.color = params.values[key]
-		picker.custom_minimum_size.y = 52
+		picker.custom_minimum_size.y = StudioKit.CONTROL_MIN
 		box.add_child(picker)
 		controls[key] = picker
 		var chips := GridContainer.new()
@@ -542,7 +540,7 @@ func _build_motion(box: VBoxContainer) -> void:
 	animations = OptionButton.new()
 	for clip in Mech.CLIPS:
 		animations.add_item(clip)
-	_style_control(animations, 54.0, 18)
+	StudioKit.control(animations)
 	box.add_child(animations)
 	animations.item_selected.connect(func(index: int): _play_clip(animations.get_item_text(index)))
 	_label(box, "Playback speed")
@@ -551,12 +549,12 @@ func _build_motion(box: VBoxContainer) -> void:
 	playback.max_value = 2.0
 	playback.step = 0.05
 	playback.value = 1.0
-	playback.custom_minimum_size.y = 48
+	playback.custom_minimum_size.y = StudioKit.CONTROL_MIN
 	box.add_child(playback)
 	playback.value_changed.connect(func(value: float): mech.playback_speed = value)
 	var stop_btn := Button.new()
 	stop_btn.text = "Return to Idle"
-	_style_control(stop_btn, 48.0, 16)
+	StudioKit.control(stop_btn)
 	box.add_child(stop_btn)
 	stop_btn.pressed.connect(func():
 		_play_clip("Idle"))
@@ -568,18 +566,18 @@ func _build_presets(box: VBoxContainer) -> void:
 	var presets := OptionButton.new()
 	for design in MechParams.PRESETS:
 		presets.add_item(design.name)
-	_style_control(presets, 54.0, 18)
+	StudioKit.control(presets)
 	box.add_child(presets)
 	var apply := Button.new()
 	apply.text = "Apply preset"
-	_style_control(apply, 54.0, 18)
+	StudioKit.control(apply)
 	box.add_child(apply)
 	apply.pressed.connect(func():
 		params.apply_preset(presets.selected)
 		_sync_controls())
 	var dice := Button.new()
 	dice.text = "Randomize build"
-	dice.custom_minimum_size = Vector2(0, 56)
+	dice.custom_minimum_size = Vector2(0, StudioKit.CONTROL_MIN)
 	dice.add_theme_font_size_override("font_size", 20)
 	box.add_child(dice)
 	dice.pressed.connect(_randomize)
@@ -601,7 +599,7 @@ func _build_presets(box: VBoxContainer) -> void:
 		column.add_child(title)
 		var save := Button.new()
 		save.text = "Save"
-		_style_control(save, 40.0, 14)
+		StudioKit.control(save)
 		column.add_child(save)
 		save.pressed.connect(func():
 			save.text = "Saved!" if params.save_slot(slot) else "Failed"
@@ -610,14 +608,14 @@ func _build_presets(box: VBoxContainer) -> void:
 			save.text = "Save")
 		var load_btn := Button.new()
 		load_btn.text = "Load"
-		_style_control(load_btn, 40.0, 14)
+		StudioKit.control(load_btn)
 		column.add_child(load_btn)
 		load_btn.pressed.connect(func():
 			if params.load_slot(slot):
 				_sync_controls())
 		var delete := Button.new()
 		delete.text = "Delete"
-		_style_control(delete, 40.0, 14)
+		StudioKit.control(delete)
 		column.add_child(delete)
 		delete.pressed.connect(func():
 			params.delete_slot(slot)
@@ -639,12 +637,12 @@ func _build_export(box: VBoxContainer) -> void:
 	add_child(exporter)
 	var sprite_button := Button.new()
 	sprite_button.text = "Export 2D sprites"
-	_style_control(sprite_button, 56.0, 18)
+	StudioKit.control(sprite_button)
 	box.add_child(sprite_button)
 	sprite_button.pressed.connect(_choose_export_path)
 	var model_button := Button.new()
 	model_button.text = "Export 3D model (GLB)"
-	_style_control(model_button, 52.0, 17)
+	StudioKit.control(model_button)
 	box.add_child(model_button)
 	model_button.pressed.connect(_choose_model_path)
 	export_status = _label(box, "")

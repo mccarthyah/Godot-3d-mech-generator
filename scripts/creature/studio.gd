@@ -267,10 +267,8 @@ func _label(box: VBoxContainer, title: String) -> Label:
 	box.add_child(label)
 	return label
 
-func _style_control(c: Control, min_h: float = 54.0, font_sz: int = 18) -> void:
-	c.custom_minimum_size.y = maxf(c.custom_minimum_size.y, min_h)
-	if font_sz > 0:
-		c.add_theme_font_size_override("font_size", font_sz)
+func _style_control(c: Control) -> void:
+	StudioKit.control(c)
 
 func _build_ui() -> void:
 	var layer := CanvasLayer.new()
@@ -334,7 +332,7 @@ func _build_ui() -> void:
 	for title in ["Undo", "Redo", "Layout", "Preview"]:
 		var action := Button.new()
 		action.text = title
-		_style_control(action, 42.0, 15)
+		StudioKit.control(action)
 		action.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tools_grid.add_child(action)
 		action.pressed.connect(func():
@@ -350,7 +348,7 @@ func _build_ui() -> void:
 	preview_button = Button.new()
 	preview_button.text = "Return to studio"
 	preview_button.position = Vector2(16, 16)
-	_style_control(preview_button, 56.0, 20)
+	StudioKit.control(preview_button)
 	layer.add_child(preview_button)
 	preview_button.hide()
 	preview_button.pressed.connect(func():
@@ -405,7 +403,7 @@ func _build_ui() -> void:
 		for title in Definition.OPTIONS[key]:
 			option.add_item(title)
 		option.select(int(design.values[key]))
-		_style_control(option, 54.0, 18)
+		StudioKit.control(option)
 		box.add_child(option)
 		controls[key] = option
 		option.item_selected.connect(func(index: int):
@@ -419,7 +417,7 @@ func _build_ui() -> void:
 		box = _page_for(key)
 		control_labels[key] = _label(box, key.capitalize())
 		var slider := HSlider.new()
-		slider.custom_minimum_size.y = 52
+		slider.custom_minimum_size.y = StudioKit.CONTROL_MIN
 		slider.min_value = 0.7
 		slider.max_value = 1.35
 		slider.step = 0.025
@@ -434,7 +432,7 @@ func _build_ui() -> void:
 	var anatomy_toggle := Button.new()
 	anatomy_toggle.text = "Organic shaping â–¸"
 	anatomy_toggle.toggle_mode = true
-	_style_control(anatomy_toggle, 52.0, 18)
+	StudioKit.control(anatomy_toggle)
 	box.add_child(anatomy_toggle)
 	var anatomy_group := VBoxContainer.new()
 	anatomy_group.add_theme_constant_override("separation", 8)
@@ -449,7 +447,7 @@ func _build_ui() -> void:
 		slider.min_value = 0.6
 		slider.max_value = 1.5
 		slider.step = 0.05
-		slider.custom_minimum_size.y = 52
+		slider.custom_minimum_size.y = StudioKit.CONTROL_MIN
 		slider.value = design.values[key]
 		anatomy_group.add_child(slider)
 		controls[key] = slider
@@ -465,7 +463,7 @@ func _build_ui() -> void:
 		option.add_item("Inherit")
 		for title in Definition.OPTIONS.surface:
 			option.add_item(title)
-		_style_control(option, 54.0, 18)
+		StudioKit.control(option)
 		box.add_child(option)
 		controls[key] = option
 		option.item_selected.connect(func(index: int):
@@ -476,7 +474,7 @@ func _build_ui() -> void:
 		box = pages["Effects"] if key.begins_with("effect_") else pages["Appearance"]
 		control_labels[key] = _label(box, key.capitalize())
 		var slider := HSlider.new()
-		slider.custom_minimum_size.y = 52
+		slider.custom_minimum_size.y = StudioKit.CONTROL_MIN
 		slider.min_value = 0.25
 		slider.max_value = 2.0
 		slider.step = 0.05
@@ -492,7 +490,7 @@ func _build_ui() -> void:
 	var effect_mode := OptionButton.new()
 	for label in ["Always", "Combat only", "Off"]:
 		effect_mode.add_item(label)
-	_style_control(effect_mode, 54.0, 18)
+	StudioKit.control(effect_mode)
 	box.add_child(effect_mode)
 	controls["effect_mode"] = effect_mode
 	effect_mode.item_selected.connect(func(index: int):
@@ -503,7 +501,7 @@ func _build_ui() -> void:
 		control_labels[key] = _label(box, key.capitalize())
 		var picker := ColorPickerButton.new()
 		picker.color = design.values[key]
-		picker.custom_minimum_size.y = 52
+		picker.custom_minimum_size.y = StudioKit.CONTROL_MIN
 		box.add_child(picker)
 		controls[key] = picker
 		var chips := GridContainer.new()
@@ -534,7 +532,7 @@ func _build_ui() -> void:
 	animations = OptionButton.new()
 	for clip in ["Idle", "Walk", "Run", "Jump", "Bite"]:
 		animations.add_item(clip)
-	_style_control(animations, 54.0, 18)
+	StudioKit.control(animations)
 	box.add_child(animations)
 	animations.item_selected.connect(func(index: int): creature.play_motion(animations.get_item_text(index)))
 	_label(box, "Playback speed")
@@ -543,12 +541,12 @@ func _build_ui() -> void:
 	playback.max_value = 2.0
 	playback.step = 0.05
 	playback.value = 1.0
-	playback.custom_minimum_size.y = 48
+	playback.custom_minimum_size.y = StudioKit.CONTROL_MIN
 	box.add_child(playback)
 	playback.value_changed.connect(func(value: float): creature.playback_speed = value)
 	var stop_btn := Button.new()
 	stop_btn.text = "Return to Idle"
-	_style_control(stop_btn, 48.0, 16)
+	StudioKit.control(stop_btn)
 	box.add_child(stop_btn)
 	stop_btn.pressed.connect(func():
 		creature.play_motion("Idle")
@@ -560,7 +558,7 @@ func _build_ui() -> void:
 	seed_box = SpinBox.new()
 	seed_box.max_value = 2147483647
 	seed_box.value = 12345
-	seed_box.custom_minimum_size = Vector2(0, 52)
+	seed_box.custom_minimum_size = Vector2(0, StudioKit.CONTROL_MIN)
 	seed_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	seed_box.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	seed_box.get_line_edit().add_theme_font_size_override("font_size", 24)
@@ -577,7 +575,7 @@ func _build_ui() -> void:
 	for delta: int in [-100, 100, -1, 1]:
 		var step_button := Button.new()
 		step_button.text = "%+d" % delta
-		step_button.custom_minimum_size = Vector2(0, 60)
+		step_button.custom_minimum_size = Vector2(0, StudioKit.CONTROL_MIN)
 		step_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		step_button.add_theme_font_size_override("font_size", 24)
 		step_button.pressed.connect(func():
@@ -586,14 +584,14 @@ func _build_ui() -> void:
 
 	var btn_dice := Button.new()
 	btn_dice.text = "Random seed"
-	btn_dice.custom_minimum_size = Vector2(0, 56)
+	btn_dice.custom_minimum_size = Vector2(0, StudioKit.CONTROL_MIN)
 	btn_dice.add_theme_font_size_override("font_size", 20)
 	btn_dice.pressed.connect(func(): seed_box.value = randi() % 1000000)
 	box.add_child(btn_dice)
 
 	var random_button := Button.new()
 	random_button.text = "Generate from seed"
-	random_button.custom_minimum_size = Vector2(0, 56)
+	random_button.custom_minimum_size = Vector2(0, StudioKit.CONTROL_MIN)
 	random_button.add_theme_font_size_override("font_size", 20)
 	box.add_child(random_button)
 	random_button.pressed.connect(func():
@@ -603,12 +601,12 @@ func _build_ui() -> void:
 	region_picker.add_item("All")
 	for region in Definition.REGIONS:
 		region_picker.add_item(region)
-	_style_control(region_picker, 54.0, 18)
+	StudioKit.control(region_picker)
 	box.add_child(region_picker)
 	var lock_toggle := Button.new()
 	lock_toggle.text = "Feature locks â–¸"
 	lock_toggle.toggle_mode = true
-	_style_control(lock_toggle, 54.0, 18)
+	StudioKit.control(lock_toggle)
 	box.add_child(lock_toggle)
 	lock_grid = GridContainer.new()
 	lock_grid.columns = 2
@@ -620,7 +618,7 @@ func _build_ui() -> void:
 	for key in design.values:
 		var lock := CheckBox.new()
 		lock.text = str(key).capitalize()
-		_style_control(lock, 48.0, 16)
+		StudioKit.control(lock)
 		lock_grid.add_child(lock)
 		lock.toggled.connect(func(enabled: bool):
 			if enabled:
@@ -633,11 +631,11 @@ func _build_ui() -> void:
 	var presets := OptionButton.new()
 	for title in Definition.PRESET_NAMES:
 		presets.add_item(title)
-	_style_control(presets, 54.0, 18)
+	StudioKit.control(presets)
 	box.add_child(presets)
 	var apply := Button.new()
 	apply.text = "Apply preset"
-	_style_control(apply, 54.0, 18)
+	StudioKit.control(apply)
 	box.add_child(apply)
 	apply.pressed.connect(func():
 		design.apply_preset(presets.selected)
@@ -647,12 +645,12 @@ func _build_ui() -> void:
 	status.add_theme_font_size_override("font_size", 18)
 	var save := Button.new()
 	save.text = "Save creature"
-	_style_control(save, 54.0, 18)
+	StudioKit.control(save)
 	box.add_child(save)
 	save.pressed.connect(func(): status.text = "Save: " + error_string(design.save_design()))
 	var load_button := Button.new()
 	load_button.text = "Load creature"
-	_style_control(load_button, 54.0, 18)
+	StudioKit.control(load_button)
 	box.add_child(load_button)
 	load_button.pressed.connect(func():
 		var result := design.load_design()
@@ -804,17 +802,17 @@ func _build_library(box: VBoxContainer) -> void:
 	_label(box, "Named creature library")
 	library_name = LineEdit.new()
 	library_name.placeholder_text = "New creature name"
-	_style_control(library_name, 46.0, 16)
+	StudioKit.control(library_name)
 	box.add_child(library_name)
 	library_picker = OptionButton.new()
-	_style_control(library_picker, 46.0, 16)
+	StudioKit.control(library_picker)
 	box.add_child(library_picker)
 	library_status = Label.new()
 	library_status.add_theme_font_size_override("font_size", 15)
 	library_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var save_new := Button.new()
 	save_new.text = "Save new / duplicate"
-	_style_control(save_new, 48.0, 16)
+	StudioKit.control(save_new)
 	box.add_child(save_new)
 	save_new.pressed.connect(func():
 		var result := design.save_named(library_name.text.strip_edges())
@@ -823,7 +821,7 @@ func _build_library(box: VBoxContainer) -> void:
 			_refresh_library())
 	var load_named := Button.new()
 	load_named.text = "Load selected creature"
-	_style_control(load_named, 48.0, 16)
+	StudioKit.control(load_named)
 	box.add_child(load_named)
 	load_named.pressed.connect(func():
 		if library_picker.selected < 0:
@@ -836,7 +834,7 @@ func _build_library(box: VBoxContainer) -> void:
 			_sync_controls())
 	var rename := Button.new()
 	rename.text = "Rename selected"
-	_style_control(rename, 48.0, 16)
+	StudioKit.control(rename)
 	box.add_child(rename)
 	rename.pressed.connect(func():
 		if library_picker.selected < 0:
@@ -847,7 +845,7 @@ func _build_library(box: VBoxContainer) -> void:
 			_refresh_library())
 	var remove := Button.new()
 	remove.text = "Delete selected creature..."
-	_style_control(remove, 48.0, 16)
+	StudioKit.control(remove)
 	box.add_child(remove)
 	remove.pressed.connect(func():
 		if library_picker.selected < 0:
@@ -865,7 +863,7 @@ func _build_library(box: VBoxContainer) -> void:
 	for stage in [1, 2]:
 		var evolve := Button.new()
 		evolve.text = "Preview evolution +%d" % stage
-		_style_control(evolve, 48.0, 16)
+		StudioKit.control(evolve)
 		box.add_child(evolve)
 		evolve.pressed.connect(func():
 			design.evolve_design(int(stage))
@@ -887,7 +885,7 @@ func _export_choice(box: VBoxContainer, title: String, items: Array[String], sel
 	for item in items:
 		picker.add_item(item)
 	picker.select(selected)
-	_style_control(picker, 46.0, 16)
+	StudioKit.control(picker)
 	box.add_child(picker)
 	return picker
 
@@ -896,17 +894,17 @@ func _build_export(box: VBoxContainer) -> void:
 	add_child(exporter)
 	export_button = Button.new()
 	export_button.text = "Export 2D sprites"
-	_style_control(export_button, 56.0, 18)
+	StudioKit.control(export_button)
 	box.add_child(export_button)
 	export_button.pressed.connect(_choose_export_path)
 	animated_model = CheckBox.new()
 	animated_model.text = "Include 3D animation clips"
 	animated_model.button_pressed = true
-	_style_control(animated_model, 42.0, 16)
+	StudioKit.control(animated_model)
 	box.add_child(animated_model)
 	var model_button := Button.new()
 	model_button.text = "Export 3D model (GLB)"
-	_style_control(model_button, 52.0, 17)
+	StudioKit.control(model_button)
 	box.add_child(model_button)
 	model_button.pressed.connect(_choose_model_path)
 	export_status = _label(box, "")
@@ -956,7 +954,7 @@ func _restore_history(redo: bool) -> void:
 func _build_attachment_editor(box: VBoxContainer) -> void:
 	_label(box, "Custom torso attachments")
 	attachment_picker = OptionButton.new()
-	_style_control(attachment_picker, 46.0, 16)
+	StudioKit.control(attachment_picker)
 	box.add_child(attachment_picker)
 	attachment_picker.item_selected.connect(func(_i: int): _sync_attachments())
 	var row := VBoxContainer.new()
@@ -965,7 +963,7 @@ func _build_attachment_editor(box: VBoxContainer) -> void:
 		var button := Button.new()
 		button.text = title
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		_style_control(button, 44.0, 16)
+		StudioKit.control(button)
 		row.add_child(button)
 		button.pressed.connect(func():
 			var entries: Array = design.values.attachments
@@ -984,7 +982,7 @@ func _build_attachment_editor(box: VBoxContainer) -> void:
 	var kind := OptionButton.new()
 	for title in Definition.ATTACHMENT_TYPES:
 		kind.add_item(title)
-	_style_control(kind, 46.0, 16)
+	StudioKit.control(kind)
 	box.add_child(kind)
 	attachment_fields.kind = kind
 	kind.item_selected.connect(func(i: int): _edit_attachment("kind", i))
@@ -995,13 +993,13 @@ func _build_attachment_editor(box: VBoxContainer) -> void:
 		slider.min_value = limits[0]
 		slider.max_value = limits[1]
 		slider.step = limits[2]
-		slider.custom_minimum_size.y = 44
+		slider.custom_minimum_size.y = StudioKit.CONTROL_MIN
 		box.add_child(slider)
 		attachment_fields[key] = slider
 		slider.value_changed.connect(func(v: float): _edit_attachment(key, v))
 	var mirror := CheckBox.new()
 	mirror.text = "Mirror across body"
-	_style_control(mirror, 40.0, 15)
+	StudioKit.control(mirror)
 	box.add_child(mirror)
 	attachment_fields.mirror = mirror
 	mirror.toggled.connect(func(v: bool): _edit_attachment("mirror", v))
@@ -1041,11 +1039,11 @@ func _build_studio_tools(box: VBoxContainer) -> void:
 	mutation.max_value = 0.2
 	mutation.step = 0.01
 	mutation.value = 0.05
-	mutation.custom_minimum_size.y = 42
+	mutation.custom_minimum_size.y = StudioKit.CONTROL_MIN
 	box.add_child(mutation)
 	var breed := Button.new()
 	breed.text = "Crossbreed with selected"
-	_style_control(breed, 48.0, 16)
+	StudioKit.control(breed)
 	box.add_child(breed)
 	breed.pressed.connect(func():
 		if library_picker.selected < 0:
@@ -1064,13 +1062,13 @@ func _build_studio_tools(box: VBoxContainer) -> void:
 	_label(box, "Studio background")
 	var background := ColorPickerButton.new()
 	background.color = studio_env.background_color
-	background.custom_minimum_size.y = 44
+	background.custom_minimum_size.y = StudioKit.CONTROL_MIN
 	box.add_child(background)
 	background.color_changed.connect(func(c: Color): studio_env.background_color = c)
 	for title in ["Save recovery snapshot", "Restore recovery snapshot"]:
 		var button := Button.new()
 		button.text = title
-		_style_control(button, 48.0, 16)
+		StudioKit.control(button)
 		box.add_child(button)
 		button.pressed.connect(func():
 			var result: Error
