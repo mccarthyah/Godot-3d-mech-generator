@@ -713,7 +713,7 @@ func _apply_layout(portrait: bool) -> void:
 	nav_grid.columns = 3
 	for grid in swatch_grids:
 		grid.columns = 4 if portrait else 5
-	_size_menu(studio_panel, portrait)
+	_size_menu(studio_panel, 1.0)
 	_update_camera()
 	_update_camera.call_deferred()
 
@@ -723,35 +723,36 @@ func _bind_slider_value(slider: HSlider, label: Label) -> void:
 	slider.value_changed.connect(func(value: float): label.text = "%s   %.2f" % [title, value])
 	label.set_meta("slider_title", title)
 
-func _size_menu(node: Node, portrait: bool) -> void:
+func _size_menu(node: Node, s: float) -> void:
 	if node is Label:
-		node.add_theme_font_size_override("font_size", 16 if portrait else 15)
+		node.add_theme_font_size_override("font_size", roundi(StudioKit.CONTROL_FONT * s))
 		node.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	elif node is BaseButton or node is LineEdit or node is SpinBox or node is HSlider:
-		# Scaled 25% smaller vertically (from 56 down to 42) for comfortable, compact ergonomics
-		node.custom_minimum_size.y = 42 if portrait else 40
-		node.add_theme_font_size_override("font_size", 15 if portrait else 14)
+		# Every control gets the shared standard (same as the mech and alien studios).
+		node.custom_minimum_size.y = roundf(StudioKit.CONTROL_MIN * s)
+		node.add_theme_font_size_override("font_size", roundi(StudioKit.CONTROL_FONT * s))
 		if node is OptionButton:
 			node.fit_to_longest_item = false
 			node.clip_text = true
 			var popup: PopupMenu = node.get_popup()
-			popup.add_theme_font_size_override("font_size", 16 if portrait else 15)
-			popup.add_theme_constant_override("v_separation", 8 if portrait else 6)
+			popup.add_theme_font_size_override("font_size", roundi(StudioKit.CONTROL_FONT * s))
+			popup.add_theme_constant_override("v_separation", roundi(8 * s))
+			popup.add_theme_constant_override("item_height", roundi(StudioKit.CONTROL_MIN * s))
 		elif node is Button:
 			node.clip_text = true
 		if node is SpinBox:
-			node.get_line_edit().add_theme_font_size_override("font_size", 15 if portrait else 14)
+			node.get_line_edit().add_theme_font_size_override("font_size", roundi(StudioKit.CONTROL_FONT * s))
 	if node is HSlider:
 		var track := StyleBoxFlat.new()
 		track.bg_color = Color("536681")
-		track.content_margin_top = 4
-		track.content_margin_bottom = 4
+		track.content_margin_top = roundf(4 * s)
+		track.content_margin_bottom = roundf(4 * s)
 		node.add_theme_stylebox_override("slider", track)
 	if node is ScrollContainer:
 		node.scroll_deadzone = 12
 		node.get_v_scroll_bar().custom_minimum_size.x = 8
 	for child in node.get_children():
-		_size_menu(child, portrait)
+		_size_menu(child, s)
 
 func _select_category(category: String) -> void:
 	active_category = category

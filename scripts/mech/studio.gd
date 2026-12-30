@@ -779,21 +779,21 @@ func _ui_scale_for(portrait: bool) -> float:
 ## minimum touch-target heights are all set here, so one pass resizes the UI.
 func _size_menu(node: Node, s: float) -> void:
 	if node is Label:
-		node.add_theme_font_size_override("font_size", roundi(16 * s))
+		node.add_theme_font_size_override("font_size", roundi(StudioKit.CONTROL_FONT * s))
 	elif node is BaseButton or node is LineEdit or node is SpinBox or node is HSlider:
-		node.custom_minimum_size.y = roundf(44.0 * s)
-		node.add_theme_font_size_override("font_size", roundi(16 * s))
+		node.custom_minimum_size.y = roundf(StudioKit.CONTROL_MIN * s)
+		node.add_theme_font_size_override("font_size", roundi(StudioKit.CONTROL_FONT * s))
 		if node is OptionButton:
 			node.fit_to_longest_item = false
 			node.clip_text = true
 			var popup: PopupMenu = node.get_popup()
-			popup.add_theme_font_size_override("font_size", roundi(17 * s))
+			popup.add_theme_font_size_override("font_size", roundi(StudioKit.CONTROL_FONT * s))
 			popup.add_theme_constant_override("v_separation", roundi(10 * s))
-			popup.add_theme_constant_override("item_height", roundi(40 * s))
+			popup.add_theme_constant_override("item_height", roundi(StudioKit.CONTROL_MIN * s))
 		elif node is Button:
 			node.clip_text = true
 		if node is SpinBox:
-			node.get_line_edit().add_theme_font_size_override("font_size", roundi(16 * s))
+			node.get_line_edit().add_theme_font_size_override("font_size", roundi(StudioKit.CONTROL_FONT * s))
 	if node is HSlider:
 		var track := StyleBoxFlat.new()
 		track.bg_color = Color("536681")
