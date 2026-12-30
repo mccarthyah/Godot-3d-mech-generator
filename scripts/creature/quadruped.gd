@@ -1050,7 +1050,8 @@ func _build_foot(parent: Node3D, pos: Vector3, bulk: float, style: int, secondar
 		part(parent, BoxMesh.new(), pos, Vector3(0.27 * bulk, 0.22, 0.30), accent)
 		return
 	oval(parent, pos, Vector3(0.17 * bulk, 0.14, 0.17 if style == 1 else 0.23), secondary, "paw")
-	if style in [2, 4, 5]:
+	# Default paws also get three toes so feet read as digits, not balls.
+	if style in [0, 2, 4, 5]:
 		for toe in [-1, 0, 1]:
 			var origin := pos + Vector3(toe * 0.09 * bulk, -0.025, 0.16)
 			if style == 4:
