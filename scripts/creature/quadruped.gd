@@ -25,7 +25,7 @@ var returning_to_base := false
 ## Clips that repeat until the player changes motion. Each length closes every
 ## channel, so the last frame matches the first (verified by tests/creature_loop_test.gd).
 const LOOPING_CLIPS := ["Idle", "Walk", "Trot", "Creep", "Run", "Sprint"]
-const CLIP_LENGTHS := {"Sleep": 3.0, "Wake Up": 1.8, "Sit": 2.4, "Eat": 2.2, "Drink": 2.2, "Takeoff": 1.6, "Touchdown": 1.6, "Fold Wings": 1.6, "Walk": TAU / 4.5 * 2.0, "Run": TAU, "Jump": PI / 3.0, "Bite": TAU / 5.0, "Fly": 2.8, "Swim": TAU / 4.5 * 2.0, "Slither": TAU / 4.5 * 2.0, "Attack": PI / 5.0, "Damage": PI / 5.0, "Faint": 1.8, "Heavy Attack": 1.15, "Cast": 1.4, "Guard": 1.0, "Trot": TAU * 3.0, "Creep": TAU * 3.0, "Pounce": 1.1, "Roar": 1.6, "Look Around": 2.0, "Dodge": 0.8, "Sprint": TAU * 4.0, "Land": 0.65, "Tail Whip": 1.1, "Headbutt": 0.9, "Threaten": 1.8, "Glide": 2.4, "Sniff": 1.5, "Shake Off": 1.4, "Celebrate": 1.8, "Claw Swipe": 0.85, "Stagger": 1.05, "Wing Display": 1.8}
+const CLIP_LENGTHS := {"Sleep": 3.0, "Wake Up": 1.8, "Sit": 2.4, "Eat": 2.2, "Drink": 2.2, "Takeoff": 1.6, "Touchdown": 1.6, "Fold Wings": 1.6, "Walk": TAU / 4.5 * 2.0, "Run": TAU, "Jump": PI / 3.0, "Bite": TAU / 5.0, "Fly": 2.8, "Swim": TAU / 4.5 * 2.0, "Slither": TAU / 4.5 * 2.0, "Attack": PI / 5.0, "Damage": PI / 5.0, "Faint": 1.8, "Heavy Attack": 1.15, "Cast": 1.4, "Guard": 1.0, "Trot": TAU * 3.0, "Creep": TAU * 3.0, "Pounce": 1.1, "Roar": 1.6, "Look Around": 2.0, "Dodge": 0.8, "Sprint": TAU * 8.0 / 11.0, "Land": 0.65, "Tail Whip": 1.1, "Headbutt": 0.9, "Threaten": 1.8, "Glide": 2.4, "Sniff": 1.5, "Shake Off": 1.4, "Celebrate": 1.8, "Claw Swipe": 0.85, "Stagger": 1.05, "Wing Display": 1.8}
 var motion := "Idle"
 var restart_requested := false
 var blink_clock := 0.0
@@ -530,8 +530,10 @@ func _process(delta: float) -> void:
 		eye.rotation.z = (-1.0 if i % 2 == 0 else 1.0) * (_setting("eye_tilt") - 1.0) * 0.65
 		if i < brows.size():
 			brows[i].rotation.z += (-1.0 if i % 2 == 0 else 1.0) * float([0.0, -0.12, 0.35, -0.32, 0.16][expression])
+	# Sprint runs its clock at 11/8, so its ears use 11 to close the loop; other clips keep 3.
+	var ear_rate := 11.0 if motion == "Sprint" else 3.0
 	for i in ears_nodes.size():
-		ears_nodes[i].rotation.z = ear_rest[i] + sin(clock * 3.0 + i * PI) * 0.055
+		ears_nodes[i].rotation.z = ear_rest[i] + sin(clock * ear_rate + i * PI) * 0.055
 	if organic_mode and archetype != 2 and motion in ["Idle", "Walk"]:
 		var breath := sin(clock * (2.0 if motion == "Idle" else 4.5)) * 0.018
 		body_root.scale *= Vector3(1.0+breath, 1.0+breath*0.3, 1.0-breath*0.25)
@@ -539,7 +541,9 @@ func _process(delta: float) -> void:
 	if motion in ["Walk", "Trot", "Creep", "Run", "Sprint"]:
 		var personality := clampi(int(surface_settings.get("personality", 0)), 0, 5)
 		var gait_weight: float = [1.0, 1.25, 0.65, 0.85, 0.55, 0.75][personality]
-		var sway := sin(clock * 4.5) * 0.025 * gait_weight * _setting("motion_intensity")
+		# Sway runs at the gait's own rate so every gait closes its loop (Walk is 4.5).
+		var gait_rate: float = 11.0 if motion == "Sprint" else 8.0 if motion == "Run" else 6.0 if motion == "Trot" else 3.0 if motion == "Creep" else 4.5
+		var sway := sin(clock * gait_rate) * 0.025 * gait_weight * _setting("motion_intensity")
 		body_root.rotation.x += sway
 	if motion in ["Idle", "Walk", "Trot", "Creep", "Run", "Sprint", "Land", "Sit", "Sleep", "Wake Up", "Eat", "Drink"]:
 		_ground_legs()
@@ -564,7 +568,7 @@ func _secondary_motion(envelope: float) -> void:
 	var phase := clock * rate
 	var personality := clampi(int(surface_settings.get("personality", 0)), 0, 5)
 	var personality_gain: float = [1.0, 1.5, 0.65, 1.2, 0.55, 0.8][personality]
-	var strength := (1.0 if motion in ["Idle", "Walk"] else envelope) * personality_gain * _setting("motion_intensity")
+	var strength := (1.0 if motion in LOOPING_CLIPS else envelope) * personality_gain * _setting("motion_intensity")
 	if moving and archetype in [0, 1, 4, 5, 8, 9]:
 		var weight_shift := sin(phase) * strength
 		# Rotate above the planted feet; do not translate the root after IK.
@@ -882,7 +886,8 @@ func _build_new(p: Dictionary) -> void:
 func _animate_new() -> void:
 	var moving := motion in ["Walk", "Run", "Slither"]
 	var flying := motion in ["Jump", "Fly"] and archetype != 6
-	var phase := clock * (8.0 if motion == "Run" else 4.5)
+	# Idle uses a rate that divides its loop length, so the body segments close.
+	var phase := clock * (8.0 if motion == "Run" else 2.0 if motion == "Idle" else 4.5)
 	body_root.position.y = ground_height + (0.65 + sin(phase) * 0.08 if flying else sin(clock * 2.0) * 0.015)
 	for i in joints.size():
 		var offset := PI if (i in [1, 2] if archetype == 5 else i == 1) else 0.0
@@ -1250,7 +1255,8 @@ func _build_special(p: Dictionary) -> void:
 
 func _animate_special() -> void:
 	var moving := motion in ["Walk", "Run", "Swim"]
-	var phase := clock * (8.0 if motion == "Run" else 4.5)
+	# Idle uses a rate that divides its loop length, so its sway closes.
+	var phase := clock * (8.0 if motion == "Run" else 2.0 if motion == "Idle" else 4.5)
 	body_root.position.y = ground_height + sin(clock * 2.0) * 0.025
 	if archetype == 7:
 		body_root.rotation.y = sin(phase) * (0.12 if moving else 0.025)
@@ -1265,7 +1271,8 @@ func _animate_special() -> void:
 			arms[i].rotation.z = sin(phase + PI * i) * (0.35 if moving else 0.08)
 	for i in wings.size():
 		var side := -1.0 if i == 0 else 1.0
-		wings[i].rotation.z = side * sin(clock * (12.0 if motion == "Fly" else 4.5)) * (0.55 if moving or motion == "Fly" else 0.08)
+		var flap := 12.0 if motion == "Fly" else (phase / clock if moving else 2.0 if motion == "Idle" else 4.5)
+		wings[i].rotation.z = side * sin(clock * flap) * (0.55 if moving or motion == "Fly" else 0.08)
 	if motion == "Fly":
 		body_root.position.y += 0.55 * sin(PI * clampf(clock / 2.8, 0.0, 1.0))
 	elif motion == "Jump":

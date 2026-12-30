@@ -21,10 +21,16 @@ func _snapshot(model: Node) -> Dictionary:
 	return out
 
 
+## Compares the pose just after the start with the pose just after one period.
+## Matching positions alone are not enough: a sine can return to zero at both
+## ends while its speed flips, which shows as a kink. The small offset also
+## checks the slope at the seam.
+const SEAM_OFFSET := 0.05
+
 func _seam(model: Node, clip: String) -> float:
-	model.sample_export_pose(clip, 0.0)
+	model.sample_export_pose(clip, SEAM_OFFSET)
 	var first := _snapshot(model)
-	model.sample_export_pose(clip, model.export_duration(clip))
+	model.sample_export_pose(clip, model.export_duration(clip) + SEAM_OFFSET)
 	var last := _snapshot(model)
 	var worst := 0.0
 	for key in first.keys():
