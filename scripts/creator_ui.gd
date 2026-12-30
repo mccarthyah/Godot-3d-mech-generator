@@ -738,6 +738,9 @@ func _build_footer() -> void:
 	var export_button := _button("Export character (.tscn)", Callable(self, "_export_scene"))
 	export_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_content.add_child(export_button)
+	var glb_button := _button("Export character (.glb)", Callable(self, "_export_glb"))
+	glb_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_content.add_child(glb_button)
 	if not OS.has_feature("web"):
 		_export_folder = _button("Show export in folder", func():
 			OS.shell_show_in_file_manager(ProjectSettings.globalize_path(_export_folder.get_meta("path"))))
@@ -1061,6 +1064,24 @@ func _slot_index() -> int:
 	if selected < 0 or selected >= _slot_button.item_count:
 		return 0
 	return _slot_button.get_item_id(selected)
+
+
+func _export_glb() -> void:
+	if _character == null:
+		return
+	var stamp := Time.get_datetime_string_from_system().replace(":", "-")
+	var path := "user://character_%s_%d.glb" % [stamp, Time.get_ticks_msec()]
+	var error: Error = _character.export_glb(path)
+	if error == OK:
+		_status_label.text = "Exported %s" % path.get_file()
+		if OS.has_feature("web"):
+			JavaScriptBridge.download_buffer(FileAccess.get_file_as_bytes(path), path.get_file(), "model/gltf-binary")
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+		else:
+			_export_folder.set_meta("path", path)
+			_export_folder.show()
+	else:
+		_status_label.text = "GLB export failed (error %d)" % error
 
 
 func _export_scene() -> void:

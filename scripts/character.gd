@@ -4,6 +4,7 @@ extends Node3D
 ## coordinates so changing proportions preserves the animation track paths.
 
 const Details = preload("res://scripts/avatar_details.gd")
+const ModelExport := preload("res://scripts/common/model_export.gd")
 const BLINK_MIN_TIME := 2.4
 const BLINK_MAX_TIME := 6.5
 const BLINK_DURATION := 0.16
@@ -329,6 +330,15 @@ func export_copy() -> Node3D:
 	var avatar := duplicate(0) as Node3D
 	_rest_pose(avatar)
 	return avatar
+
+
+## Writes the rest-posed character as GLB through the shared exporter. The
+## AnimationPlayer's clips are written as glTF animations with the model.
+func export_glb(path: String) -> Error:
+	var avatar := export_copy()
+	var err := ModelExport.write_scene(avatar, path)
+	avatar.free()
+	return err
 
 
 func is_playing(clip: String = "") -> bool:
