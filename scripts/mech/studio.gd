@@ -23,13 +23,13 @@ var camera := Camera3D.new()
 var controls: Dictionary = {}
 var control_labels: Dictionary = {}
 var pages: Dictionary = {}
-var page_buttons: ButtonGroup = ButtonGroup.new()
 var page_stack: VBoxContainer
-var page_picker: OptionButton
-var category_pages := {"Body": ["Body"], "Style": ["Style"], "Appearance": ["Appearance"],
-	"Motion": ["Motion"], "Presets": ["Presets"], "Export": ["Export"]}
+## Same four tabs as the alien, creature and character studios.
+const TABS := ["Anatomy", "Surface", "Motion", "Files"]
+var category_pages := {"Anatomy": ["Body"], "Surface": ["Style", "Appearance"], "Motion": ["Motion"], "Files": ["Presets", "Export"]}
 var category_buttons: Dictionary = {}
-var active_category := "Body"
+var tab_scrolls: Dictionary = {}
+var active_category := "Anatomy"
 var yaw := 0.6
 var pitch := 0.18
 var distance := 5.55
@@ -40,7 +40,6 @@ var studio_panel: PanelContainer
 var heading: Switcher
 var is_portrait := false
 var layer_root: CanvasLayer
-var nav_grid: GridContainer
 var swatch_grids: Array[GridContainer] = []
 const MIDPOINT := Mech.Conversion.DURATION * 0.5
 var form_buttons: Array[Button] = []
@@ -245,95 +244,66 @@ func _build_ui() -> void:
 	var panel := PanelContainer.new()
 	studio_panel = panel
 	layer.add_child(panel)
-	var panel_style := StyleBoxFlat.new()
-	panel_style.bg_color = Color("141c2b")
-	panel_style.border_color = Color("384c6c")
-	panel_style.border_width_left = 1
-	panel_style.border_width_top = 2
-	panel_style.border_width_right = 1
-	panel_style.border_width_bottom = 1
-	panel_style.corner_radius_top_left = 16
-	panel_style.corner_radius_top_right = 16
-	panel_style.corner_radius_bottom_left = 12
-	panel_style.corner_radius_bottom_right = 12
-	panel_style.content_margin_left = 12
-	panel_style.content_margin_right = 12
-	panel_style.content_margin_top = 10
-	panel_style.content_margin_bottom = 10
-	panel.add_theme_stylebox_override("panel", panel_style)
-	panel.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
-	panel.offset_left = 12
-	panel.offset_top = 12
-	panel.offset_bottom = -12
-	panel.offset_right = 380
+	# Same panel, colours and spacing as the alien, creature and character studios.
+	var background := StudioKit.box(Color("101c2c"), 12)
+	background.set_corner_radius_all(14)
+	panel.add_theme_stylebox_override("panel", background)
 	var shell := VBoxContainer.new()
-	shell.add_theme_constant_override("separation", 8)
+	shell.add_theme_constant_override("separation", 9)
 	panel.add_child(shell)
-	var header_bar := HBoxContainer.new()
-	header_bar.alignment = BoxContainer.ALIGNMENT_BEGIN
-	shell.add_child(header_bar)
+
+	# Header: switcher, Undo and Redo (same row as the alien studio).
+	var bar := StudioKit.row(shell)
 	heading = Switcher.new()
 	heading.setup(Switcher.MECH, _session)
-	heading.size_flags_stretch_ratio = 2.4
-	header_bar.add_child(heading)
-	for title in ["Undo", "Redo", "Reset"]:
-		var action := Button.new()
-		action.text = title
-		StudioKit.control(action)
-		action.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		header_bar.add_child(action)
-		action.pressed.connect(func():
-			if title == "Undo":
-				_restore_history(false)
-			elif title == "Redo":
-				_restore_history(true)
-			else:
-				params.reset()
-				_sync_controls())
-	nav_grid = GridContainer.new()
-	nav_grid.columns = 3
-	nav_grid.add_theme_constant_override("h_separation", 6)
-	nav_grid.add_theme_constant_override("v_separation", 6)
-	shell.add_child(nav_grid)
-	page_picker = OptionButton.new()
-	shell.add_child(page_picker)
-	page_picker.item_selected.connect(func(i: int): _show_page(page_picker.get_item_text(i)))
-	for category in category_pages:
-		var tab := Button.new()
-		tab.text = category
-		tab.toggle_mode = true
-		tab.button_group = page_buttons
-		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tab.clip_text = true
-		var selected_style := StyleBoxFlat.new()
-		selected_style.bg_color = Color("14757c")
-		selected_style.set_corner_radius_all(6)
-		tab.add_theme_stylebox_override("pressed", selected_style)
-		nav_grid.add_child(tab)
-		category_buttons[category] = tab
-		tab.pressed.connect(_select_category.bind(category))
-	_build_forms(shell)
+	heading.custom_minimum_size.y = 44
+	heading.size_flags_stretch_ratio = 2.6
+	bar.add_child(heading)
+	StudioKit.button(bar, "Undo", _restore_history.bind(false))
+	StudioKit.button(bar, "Redo", _restore_history.bind(true))
+
+	# Tabs.
+	var nav := StudioKit.row(shell)
+	for tab in TABS:
+		category_buttons[tab] = StudioKit.button(nav, tab, _select_category.bind(tab), true)
+
 	page_stack = VBoxContainer.new()
 	page_stack.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	shell.add_child(page_stack)
-	for title in ["Body", "Style", "Appearance", "Motion", "Presets", "Export"]:
+	for tab in TABS:
 		var scroll := ScrollContainer.new()
 		scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		scroll.scroll_deadzone = 10
+		scroll.visible = false
 		page_stack.add_child(scroll)
-		var content := VBoxContainer.new()
-		content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		content.add_theme_constant_override("separation", 12)
-		scroll.add_child(content)
-		pages[title] = content
-		scroll.visible = title == "Body"
-	_select_category("Body")
+		tab_scrolls[tab] = scroll
+		var tab_box := VBoxContainer.new()
+		tab_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tab_box.add_theme_constant_override("separation", 12)
+		scroll.add_child(tab_box)
+		for title in category_pages[tab]:
+			var content := VBoxContainer.new()
+			content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			content.add_theme_constant_override("separation", 12)
+			tab_box.add_child(content)
+			_label(content, title.to_upper()).add_theme_color_override("font_color", ACCENT)
+			pages[title] = content
+	_select_category("Anatomy")
+	_build_forms(pages["Body"])
 	_build_body(pages["Body"])
 	_build_style(pages["Style"])
 	_build_appearance(pages["Appearance"])
 	_build_motion(pages["Motion"])
 	_build_presets(pages["Presets"])
 	_build_export(pages["Export"])
+
+	# Footer: reset the design (same footer row as the alien studio).
+	shell.add_child(HSeparator.new())
+	var footer := StudioKit.row(shell)
+	StudioKit.button(footer, "Reset design", func():
+		params.reset()
+		_sync_controls())
 
 
 ## Full playback starts on the road. Direct form changes traverse the
@@ -735,7 +705,7 @@ func _apply_layout(portrait: bool) -> void:
 	var vp_size: Vector2 = get_viewport().get_visible_rect().size
 	is_portrait = portrait
 	if portrait:
-		var sheet_height := roundf(vp_size.y * 0.5)
+		var sheet_height := roundf(vp_size.y * 0.54)
 		studio_panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 		studio_panel.offset_left = 6
 		studio_panel.offset_right = -6
@@ -746,10 +716,7 @@ func _apply_layout(portrait: bool) -> void:
 		studio_panel.offset_left = 12
 		studio_panel.offset_top = 12
 		studio_panel.offset_bottom = -12
-		studio_panel.offset_right = minf(vp_size.x * 0.42, 420.0)
-	nav_grid.visible = true
-	page_picker.visible = false
-	nav_grid.columns = 3
+		studio_panel.offset_right = minf(405.0, vp_size.x * 0.43)
 	for grid in swatch_grids:
 		grid.columns = 4 if portrait else 5
 	_size_menu(studio_panel, ui_scale)
@@ -796,22 +763,13 @@ func _size_menu(node: Node, s: float) -> void:
 		_size_menu(child, s)
 
 
-func _select_category(category: String) -> void:
-	active_category = category
+func _select_category(tab: String) -> void:
+	active_category = tab
 	for name in category_buttons:
-		(category_buttons[name] as Button).set_pressed_no_signal(name == category)
-	page_picker.clear()
-	for title in category_pages[category]:
-		page_picker.add_item(title)
-	page_picker.visible = false
-	page_picker.select(0)
-	_show_page(page_picker.get_item_text(0))
-
-
-func _show_page(title: String) -> void:
-	for name in pages:
-		var content: VBoxContainer = pages[name]
-		content.get_parent().visible = name == title
+		(category_buttons[name] as Button).set_pressed_no_signal(name == tab)
+	for name in tab_scrolls:
+		(tab_scrolls[name] as ScrollContainer).visible = name == tab
+	tab_scrolls[tab].scroll_vertical = 0
 
 
 func _sync_controls() -> void:
