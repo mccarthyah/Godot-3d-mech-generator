@@ -22,7 +22,10 @@ signal returned_to_base(clip: String)
 var base_motion := "Idle"
 var returning_to_base := false
 
-const CLIP_LENGTHS := {"Sleep": 3.0, "Wake Up": 1.8, "Sit": 2.4, "Eat": 2.2, "Drink": 2.2, "Takeoff": 1.6, "Touchdown": 1.6, "Fold Wings": 1.6, "Walk": TAU / 4.5 * 2.0, "Run": TAU / 8.0 * 3.0, "Jump": PI / 3.0, "Bite": TAU / 5.0, "Fly": 2.8, "Swim": TAU / 4.5 * 2.0, "Slither": TAU / 4.5 * 2.0, "Attack": PI / 5.0, "Damage": PI / 5.0, "Faint": 1.8, "Heavy Attack": 1.15, "Cast": 1.4, "Guard": 1.0, "Trot": TAU / 6.0 * 2.0, "Creep": TAU / 3.0 * 2.0, "Pounce": 1.1, "Roar": 1.6, "Look Around": 2.0, "Dodge": 0.8, "Sprint": TAU / 11.0 * 3.0, "Land": 0.65, "Tail Whip": 1.1, "Headbutt": 0.9, "Threaten": 1.8, "Glide": 2.4, "Sniff": 1.5, "Shake Off": 1.4, "Celebrate": 1.8, "Claw Swipe": 0.85, "Stagger": 1.05, "Wing Display": 1.8}
+## Clips that repeat until the player changes motion. Each length closes every
+## channel, so the last frame matches the first (verified by tests/creature_loop_test.gd).
+const LOOPING_CLIPS := ["Idle", "Walk", "Trot", "Creep", "Run", "Sprint"]
+const CLIP_LENGTHS := {"Sleep": 3.0, "Wake Up": 1.8, "Sit": 2.4, "Eat": 2.2, "Drink": 2.2, "Takeoff": 1.6, "Touchdown": 1.6, "Fold Wings": 1.6, "Walk": TAU / 4.5 * 2.0, "Run": TAU, "Jump": PI / 3.0, "Bite": TAU / 5.0, "Fly": 2.8, "Swim": TAU / 4.5 * 2.0, "Slither": TAU / 4.5 * 2.0, "Attack": PI / 5.0, "Damage": PI / 5.0, "Faint": 1.8, "Heavy Attack": 1.15, "Cast": 1.4, "Guard": 1.0, "Trot": TAU * 3.0, "Creep": TAU * 3.0, "Pounce": 1.1, "Roar": 1.6, "Look Around": 2.0, "Dodge": 0.8, "Sprint": TAU * 4.0, "Land": 0.65, "Tail Whip": 1.1, "Headbutt": 0.9, "Threaten": 1.8, "Glide": 2.4, "Sniff": 1.5, "Shake Off": 1.4, "Celebrate": 1.8, "Claw Swipe": 0.85, "Stagger": 1.05, "Wing Display": 1.8}
 var motion := "Idle"
 var restart_requested := false
 var blink_clock := 0.0
@@ -363,7 +366,7 @@ func _process(delta: float) -> void:
 	for node in nodes:
 		if not rest_transforms.has(node):
 			rest_transforms[node] = node.transform
-	if not export_sampling and not restart_requested and motion == previous_motion and motion not in ["Idle", "Walk"] and clock >= float(CLIP_LENGTHS.get(motion, 2.0)):
+	if not export_sampling and not restart_requested and motion == previous_motion and motion not in LOOPING_CLIPS and clock >= float(CLIP_LENGTHS.get(motion, 2.0)):
 		motion = base_motion
 		returning_to_base = true
 		returned_to_base.emit(motion)
@@ -378,7 +381,7 @@ func _process(delta: float) -> void:
 	for node in nodes:
 		node.transform = rest_transforms[node]
 	var dt := delta * playback_speed
-	if motion not in ["Idle", "Walk"]:
+	if motion not in LOOPING_CLIPS:
 		dt = minf(dt, maxf(0.0, float(CLIP_LENGTHS.get(motion, 2.0)) - clock))
 	blink_clock += delta
 	# Reset channels that some clips do not animate.
@@ -1147,6 +1150,7 @@ func export_duration(clip: String) -> float:
 	if clip == "Idle":
 		return TAU
 	# 4π closes every Walk channel (legs at 4.5, body and head at 2 or 4, tails at 3 rad/s).
+	# Loop clips use CLIP_LENGTHS, which are set to the period that closes them.
 	if clip == "Walk":
 		return TAU * 2.0
 	return float(CLIP_LENGTHS.get(clip, 2.0))

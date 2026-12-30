@@ -72,7 +72,7 @@ func bake(values: Dictionary, clips: Array[String], pixels: int, fps: int, direc
 	for clip in clips:
 		var duration: float = model.export_duration(clip)
 		var count := maxi(2, ceili(duration * fps))
-		var looped: bool = clip in ["Idle", "Walk"]
+		var looped: bool = clip in Builder.LOOPING_CLIPS
 		plan[clip] = {"duration": duration, "frames": count, "loop": looped, "fps": float(count if looped else count - 1) / duration, "files": []}
 		for frame in count:
 			model.sample_export_pose(clip, duration * frame / float(count if looped else count - 1))
@@ -190,7 +190,7 @@ func export_model(values: Dictionary, path: String, clips: Array[String] = [], f
 		for clip in clips:
 			var animation := Animation.new()
 			animation.length = model.export_duration(clip)
-			animation.loop_mode = Animation.LOOP_LINEAR if clip in ["Idle", "Walk"] else Animation.LOOP_NONE
+			animation.loop_mode = Animation.LOOP_LINEAR if clip in Builder.LOOPING_CLIPS else Animation.LOOP_NONE
 			var tracks: Array[int] = []
 			for node in nodes:
 				for type in [Animation.TYPE_POSITION_3D, Animation.TYPE_ROTATION_3D, Animation.TYPE_SCALE_3D]:
