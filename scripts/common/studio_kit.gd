@@ -4,19 +4,19 @@ extends RefCounted
 ## Controls use the same look and touch sizing so the four studios feel alike
 ## and stay usable on phones.
 
-## One control standard for every studio: tall enough for a thumb and large
-## text for readability. Every button, option, slider and picker uses it.
-const CONTROL_MIN := 54.0
-const CONTROL_FONT := 18
+## One control standard for every studio, taken from the character creator
+## (36 px controls, 14 pt text). Every button, option, slider and picker uses it.
+const CONTROL_MIN := 36.0
+const CONTROL_FONT := 14
 ## Smallest height for a touch target, in pixels (same as the control standard).
 const TOUCH_MIN := CONTROL_MIN
-const LABEL_COLOR := Color("c5d5dd")
-const BUTTON_FILL := Color("203047")
-const BUTTON_HOVER := Color("324a62")
-const BUTTON_ON := Color("136d6e")
-const BUTTON_ON_HOVER := Color("177b7d")
+const LABEL_COLOR := Color(0.84, 0.87, 0.93)
+const BUTTON_FILL := Color("223550")
+const BUTTON_HOVER := Color("2c456a")
+const BUTTON_ON := Color("14757c")
+const BUTTON_ON_HOVER := Color("16888d")
 const FONT_SIZE := CONTROL_FONT
-const PANEL_FILL := Color("101c2c")
+const PANEL_FILL := Color("111d30")
 const SLIDER_TRACK := Color("536681")
 
 

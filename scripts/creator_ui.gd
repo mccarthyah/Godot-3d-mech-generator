@@ -221,17 +221,22 @@ func _size_for_touch(node: Node, touch: bool) -> void:
 		if not node.has_meta("compact"):
 			node.set_meta("compact", node.custom_minimum_size)
 		var size_needed: Vector2 = node.get_meta("compact")
-		if node.has_meta("swatch"):
-			if touch:
-				size_needed.y = maxf(size_needed.y, TOUCH_HEIGHT)
+		if touch:
+			size_needed.y = maxf(size_needed.y, TOUCH_HEIGHT)
+			if node.has_meta("swatch"):
 				size_needed.x = 38.0
-		else:
-			size_needed.y = maxf(size_needed.y, StudioKit.CONTROL_MIN)
 		node.custom_minimum_size = size_needed
 	elif node is ScrollContainer:
 		node.scroll_deadzone = 12 if touch else 0
 	if node is HSlider:
-		StudioKit.control(node)
+		if touch:
+			var track := StyleBoxFlat.new()
+			track.bg_color = Color("536681")
+			track.content_margin_top = 5
+			track.content_margin_bottom = 5
+			node.add_theme_stylebox_override("slider", track)
+		else:
+			node.remove_theme_stylebox_override("slider")
 	for child in node.get_children():
 		_size_for_touch(child, touch)
 
