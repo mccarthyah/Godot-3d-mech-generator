@@ -1146,8 +1146,9 @@ func _apply_surface(mat: StandardMaterial3D, style: int) -> void:
 func export_duration(clip: String) -> float:
 	if clip == "Idle":
 		return TAU
+	# 4π closes every Walk channel (legs at 4.5, body and head at 2 or 4, tails at 3 rad/s).
 	if clip == "Walk":
-		return TAU / 4.5 * 2.0
+		return TAU * 2.0
 	return float(CLIP_LENGTHS.get(clip, 2.0))
 
 func sample_export_pose(clip: String, seconds: float) -> void:
