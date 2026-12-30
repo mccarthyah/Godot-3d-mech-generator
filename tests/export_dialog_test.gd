@@ -31,14 +31,14 @@ func _run() -> void:
 		var dialog: Dialog
 		match path:
 			Studios.CREATURE:
-				var tab: Button = studio.category_buttons.get("Export")
+				var tab: Button = studio.category_buttons.get("Files")
 				_check(tab != null and tab.is_visible_in_tree(), "Creature export tab missing")
 				if not tab:
 					continue
 				tab.pressed.emit()
 				await _settle()
 				_check(studio.export_button.is_visible_in_tree() and studio.animated_model.is_visible_in_tree(), "Creature export page hidden")
-				_check(not studio.page_picker.visible, "Creature export still requires a submenu")
+				_check(studio.pages["Export"].is_visible_in_tree(), "Creature export is not on the Files tab")
 				studio.export_button.pressed.emit()
 			Studios.MECH: studio._choose_export_path()
 			Studios.ALIEN: studio._sprites()

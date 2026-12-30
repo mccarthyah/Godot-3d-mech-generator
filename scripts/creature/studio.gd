@@ -10,7 +10,6 @@ var camera := Camera3D.new()
 var controls: Dictionary = {}
 var control_labels: Dictionary = {}
 var pages: Dictionary = {}
-var page_buttons: ButtonGroup = ButtonGroup.new()
 var page_stack: VBoxContainer
 var yaw := 0.65
 var pitch := 0.22
@@ -46,16 +45,15 @@ var studio_panel: PanelContainer
 var preview_button: Button
 var is_portrait := false
 var layer_root: CanvasLayer
-var tools_grid: GridContainer
-var nav_grid: GridContainer
 var lock_grid: GridContainer
 var heading: Switcher
-var tools_button: Button
-var tools_open := false
-var page_picker: OptionButton
-var category_pages := {"Body": ["Body", "Attachments"], "Face": ["Face"], "Motion": ["Motion"], "Style": ["Appearance", "Effects"], "Presets": ["Generate", "Library"], "Export": ["Export"]}
+## Same four tabs as the alien and mech studios. Each tab holds its sub-pages stacked.
+const TABS := ["Anatomy", "Surface", "Motion", "Files"]
+const ACCENT := Color("77e2d2")
+var category_pages := {"Anatomy": ["Body", "Face", "Attachments"], "Surface": ["Appearance", "Effects"], "Motion": ["Motion"], "Files": ["Generate", "Library", "Export"]}
 var category_buttons: Dictionary = {}
-var active_category := "Body"
+var tab_scrolls: Dictionary = {}
+var active_category := "Anatomy"
 var swatch_grids: Array[GridContainer] = []
 
 ## The window outlives this scene, so hand it back as it was.
@@ -277,74 +275,67 @@ func _build_ui() -> void:
 	var panel := PanelContainer.new()
 	studio_panel = panel
 	layer.add_child(panel)
-	
-	# Polished modern theme for studio_panel
-	var panel_style := StyleBoxFlat.new()
-	panel_style.bg_color = Color("141c2b")
-	panel_style.border_color = Color("384c6c")
-	panel_style.border_width_left = 1
-	panel_style.border_width_top = 2
-	panel_style.border_width_right = 1
-	panel_style.border_width_bottom = 1
-	panel_style.corner_radius_top_left = 16
-	panel_style.corner_radius_top_right = 16
-	panel_style.corner_radius_bottom_left = 12
-	panel_style.corner_radius_bottom_right = 12
-	panel_style.content_margin_left = 12
-	panel_style.content_margin_right = 12
-	panel_style.content_margin_top = 10
-	panel_style.content_margin_bottom = 10
-	panel.add_theme_stylebox_override("panel", panel_style)
-	
-	panel.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
-	panel.offset_left = 12
-	panel.offset_top = 12
-	panel.offset_bottom = -12
-	panel.offset_right = 380
+	# Same panel, colours and spacing as the alien and mech studios.
+	var background := StudioKit.box(Color("101c2c"), 12)
+	background.set_corner_radius_all(14)
+	panel.add_theme_stylebox_override("panel", background)
 	var shell := VBoxContainer.new()
-	shell.add_theme_constant_override("separation", 8)
+	shell.add_theme_constant_override("separation", 9)
 	panel.add_child(shell)
-	
-	# Compact header bar: title on the left, quick actions on the right
-	var header_bar := HBoxContainer.new()
-	header_bar.alignment = BoxContainer.ALIGNMENT_BEGIN
-	shell.add_child(header_bar)
-	
+
+	# Header: switcher, Undo and Redo (same row as the alien studio).
+	var bar := StudioKit.row(shell)
 	heading = Switcher.new()
 	heading.setup(Switcher.CREATURE, _session)
-	header_bar.add_child(heading)
-	
-	tools_button = Button.new()
-	tools_button.text = "Tools"
-	tools_button.custom_minimum_size.x = 72
-	header_bar.add_child(tools_button)
-	tools_grid = GridContainer.new()
-	tools_grid.columns = 2
-	shell.add_child(tools_grid)
-	tools_grid.hide()
-	tools_button.pressed.connect(func():
-		tools_open = not tools_open
-		tools_grid.visible = tools_open
-		nav_grid.visible = not tools_open
-		page_picker.visible = not tools_open and category_pages[active_category].size() > 1
-		page_stack.visible = not tools_open
-		tools_button.text = "Back" if tools_open else "Tools")
-	for title in ["Undo", "Redo", "Layout", "Preview"]:
-		var action := Button.new()
-		action.text = title
-		StudioKit.control(action)
-		action.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tools_grid.add_child(action)
-		action.pressed.connect(func():
-			if title == "Preview":
-				studio_panel.hide()
-				preview_button.show()
-				_update_camera()
-			elif title == "Layout":
-				_toggle_portrait_layout()
-			else:
-				_restore_history(title == "Redo"))
-	
+	heading.custom_minimum_size.y = 44
+	heading.size_flags_stretch_ratio = 2.6
+	bar.add_child(heading)
+	StudioKit.button(bar, "Undo", _restore_history.bind(false))
+	StudioKit.button(bar, "Redo", _restore_history.bind(true))
+
+	# Tabs.
+	var nav := StudioKit.row(shell)
+	for tab in TABS:
+		category_buttons[tab] = StudioKit.button(nav, tab, _select_category.bind(tab), true)
+
+	page_stack = VBoxContainer.new()
+	page_stack.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	shell.add_child(page_stack)
+	for tab in TABS:
+		var scroll := ScrollContainer.new()
+		scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		scroll.scroll_deadzone = 10
+		scroll.visible = false
+		page_stack.add_child(scroll)
+		tab_scrolls[tab] = scroll
+		var tab_box := VBoxContainer.new()
+		tab_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tab_box.add_theme_constant_override("separation", 12)
+		scroll.add_child(tab_box)
+		for title in category_pages[tab]:
+			var content := VBoxContainer.new()
+			content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			content.add_theme_constant_override("separation", 12)
+			tab_box.add_child(content)
+			_label(content, title.to_upper()).add_theme_color_override("font_color", ACCENT)
+			pages[title] = content
+	_select_category("Anatomy")
+
+	# Footer: layout, preview, and camera reset (same footer as the alien studio).
+	shell.add_child(HSeparator.new())
+	var footer := StudioKit.row(shell)
+	StudioKit.button(footer, "Layout", _toggle_portrait_layout)
+	StudioKit.button(footer, "Preview", func():
+		studio_panel.hide()
+		preview_button.show()
+		_update_camera())
+	StudioKit.button(footer, "Reset view", func():
+		yaw = 0.65
+		pitch = 0.22
+		distance = 7.2
+		_update_camera())
+
 	preview_button = Button.new()
 	preview_button.text = "Return to studio"
 	preview_button.position = Vector2(16, 16)
@@ -355,46 +346,6 @@ func _build_ui() -> void:
 		studio_panel.show()
 		preview_button.hide()
 		_update_camera())
-	
-	nav_grid = GridContainer.new()
-	nav_grid.columns = 3
-	nav_grid.add_theme_constant_override("h_separation", 6)
-	nav_grid.add_theme_constant_override("v_separation", 6)
-	shell.add_child(nav_grid)
-	page_picker = OptionButton.new()
-	shell.add_child(page_picker)
-	page_picker.item_selected.connect(func(i: int): _show_page(page_picker.get_item_text(i)))
-	for category in category_pages:
-		var tab := Button.new()
-		tab.text = category
-		tab.toggle_mode = true
-		tab.button_group = page_buttons
-		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tab.clip_text = true
-		var selected_style := StyleBoxFlat.new()
-		selected_style.bg_color = Color("14757c")
-		selected_style.set_corner_radius_all(6)
-		tab.add_theme_stylebox_override("pressed", selected_style)
-		nav_grid.add_child(tab)
-		category_buttons[category] = tab
-		tab.pressed.connect(_select_category.bind(category))
-
-	page_stack = VBoxContainer.new()
-	page_stack.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	shell.add_child(page_stack)
-	for title in ["Body", "Face", "Motion", "Attachments", "Appearance", "Effects", "Generate", "Library", "Export"]:
-
-		var scroll := ScrollContainer.new()
-		scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-		page_stack.add_child(scroll)
-		var content := VBoxContainer.new()
-		content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		content.add_theme_constant_override("separation", 12)
-		scroll.add_child(content)
-		pages[title] = content
-		scroll.visible = title == "Body"
-	_select_category("Body")
 	var box: VBoxContainer
 	for key in Definition.OPTIONS:
 		box = _page_for(key)
@@ -693,7 +644,7 @@ func _apply_layout(portrait: bool) -> void:
 	is_portrait = portrait
 	if portrait:
 		# Bottom-sheet drawer layout: top area of screen displays creature viewport, bottom holds controls
-		var sheet_height := roundf(vp_size.y * 0.48)
+		var sheet_height := roundf(vp_size.y * 0.54)
 		studio_panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 		studio_panel.offset_left = 6
 		studio_panel.offset_right = -6
@@ -705,12 +656,9 @@ func _apply_layout(portrait: bool) -> void:
 		studio_panel.offset_left = 12
 		studio_panel.offset_top = 12
 		studio_panel.offset_bottom = -12
-		studio_panel.offset_right = minf(vp_size.x * 0.42, 420.0)
+		studio_panel.offset_right = minf(405.0, vp_size.x * 0.43)
 	var panel_width := vp_size.x - 12.0 if portrait else minf(vp_size.x * 0.48, 460.0) - 12.0
 	lock_grid.columns = 1 if panel_width < 500 else 2
-	nav_grid.visible = not tools_open
-	page_picker.visible = not tools_open and category_pages[active_category].size() > 1
-	nav_grid.columns = 3
 	for grid in swatch_grids:
 		grid.columns = 4 if portrait else 5
 	_size_menu(studio_panel, 1.0)
@@ -754,21 +702,13 @@ func _size_menu(node: Node, s: float) -> void:
 	for child in node.get_children():
 		_size_menu(child, s)
 
-func _select_category(category: String) -> void:
-	active_category = category
+func _select_category(tab: String) -> void:
+	active_category = tab
 	for name in category_buttons:
-		(category_buttons[name] as Button).set_pressed_no_signal(name == category)
-	page_picker.clear()
-	for title in category_pages[category]:
-		page_picker.add_item(title)
-	page_picker.visible = not tools_open and page_picker.item_count > 1
-	page_picker.select(0)
-	_show_page(page_picker.get_item_text(0))
-
-func _show_page(title: String) -> void:
-	for name in pages:
-		var content: VBoxContainer = pages[name]
-		content.get_parent().visible = name == title
+		(category_buttons[name] as Button).set_pressed_no_signal(name == tab)
+	for name in tab_scrolls:
+		(tab_scrolls[name] as ScrollContainer).visible = name == tab
+	tab_scrolls[tab].scroll_vertical = 0
 
 func _page_for(key: String) -> VBoxContainer:
 	if key in Definition.FACE_CONTROLS or key in ["pupil", "expression", "head", "head_size", "ears", "eyes", "eye_size", "snout", "mouth"]:
