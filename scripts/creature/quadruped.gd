@@ -899,7 +899,8 @@ func _animate_new() -> void:
 func _head(parent: Node3D, center: Vector3, radii: Vector3, color: Color) -> void:
 	var rows: Array = []
 	for i in range(13):
-		var theta := PI * float(i) / 12.0
+		# Rows must rise in y: the skin searches them by height.
+		var theta := PI * (1.0 - float(i) / 12.0)
 		var t := cos(theta)
 		var w := maxf(0.001, sin(theta))
 		var jaw := lerpf(1.0, 0.8, smoothstep(0.0, 1.0, -t))
