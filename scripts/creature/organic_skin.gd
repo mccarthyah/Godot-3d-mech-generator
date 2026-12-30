@@ -30,7 +30,8 @@ func build(root: Node3D, sources: Array[MeshInstance3D], options: Dictionary) ->
 	root.add_child(self)
 	drivers.append(root)
 	rest.append(Transform3D.IDENTITY)
-	smooth = 0.072 * float(options.get("body_blend", 1.0))
+	# Organic blends less than before so limbs, joints and torso keep their muscle separation.
+	smooth = 0.05 * float(options.get("body_blend", 1.0))
 	if int(options.get("construction", 1)) == 2:
 		smooth *= 0.7
 	var total := AABB()
