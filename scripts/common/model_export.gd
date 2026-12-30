@@ -24,9 +24,16 @@ static func write_glb(model: Builder, path: String, clips: Array, fps: int) -> E
 		instance.mesh = mesh
 		instance.material_override = null
 	model.prepare_export(clips)
+	return write_scene(model, path, fps)
+
+## Writes an already prepared scene as GLB. Generators that build their own
+## animation tracks call this directly. [param fps] <= 0 keeps the glTF default.
+## The caller keeps ownership of [param model].
+static func write_scene(model: Node3D, path: String, fps: int = 0) -> Error:
 	var doc := GLTFDocument.new()
 	var state := GLTFState.new()
-	state.bake_fps = fps
+	if fps > 0:
+		state.bake_fps = fps
 	var err := doc.append_from_scene(model, state)
 	if err == OK:
 		err = doc.write_to_filesystem(state, path)

@@ -1,5 +1,6 @@
 extends Node
 ## Isolated, deterministic creature sprite baker. One sheet per direction/page.
+const ModelExport := preload("res://scripts/common/model_export.gd")
 const PortableSurface = preload("res://scripts/creature/portable_surface.gd")
 const Builder = preload("res://scripts/creature/quadruped.gd")
 const DIRECTIONS := ["s", "se", "e", "ne", "n", "nw", "w", "sw"]
@@ -224,10 +225,6 @@ func export_model(values: Dictionary, path: String, clips: Array[String] = [], f
 			library.add_animation(clip, animation)
 		player.add_animation_library("", library)
 		model.sample_export_pose("Idle", 0.0)
-	var doc := GLTFDocument.new()
-	var state := GLTFState.new()
-	var err := doc.append_from_scene(model, state)
-	if err == OK:
-		err = doc.write_to_filesystem(state, path)
+	var err := ModelExport.write_scene(model, path)
 	model.queue_free()
 	return err
