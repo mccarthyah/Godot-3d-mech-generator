@@ -647,6 +647,10 @@ func _build_face_section() -> void:
 	_face_slider("Height", "brow_height")
 	_face_slider("Thickness", "brow_thickness")
 	_face_slider("Tilt", "brow_tilt")
+	_section("Makeup")
+	_wardrobe_row("Style", "makeup", CharacterParams.MAKEUPS)
+	_wardrobe_row("Shadow", "eye_shadow", CharacterParams.EYE_SHADOWS)
+	_wardrobe_row("Lashes", "lower_lashes", CharacterParams.LOWER_LASHES)
 
 
 func _face_slider(label: String, prop: String) -> void:

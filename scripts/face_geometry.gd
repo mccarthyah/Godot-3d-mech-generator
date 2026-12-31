@@ -36,6 +36,13 @@ var _brows: Array[MeshInstance3D] = []
 var _spots: Array[Node3D] = []
 var _mouth: MeshInstance3D
 var _teeth: MeshInstance3D
+var _blush: MeshInstance3D
+var _lip_tint: MeshInstance3D
+var _shadow: MeshInstance3D
+var _lashes: MeshInstance3D
+# The mouth's edge curve and half width, reused so the lip tint follows the smile.
+var _mouth_edge: Callable
+var _mouth_half := 0.0
 var _tongue: MeshInstance3D
 
 
@@ -57,6 +64,10 @@ func create(head: Node3D, eyes: Node3D, skin: Material, brow: Material, ink: Mat
 	_mouth = _part(head, "Mouth", ink)
 	_teeth = _part(head, "Teeth", MaterialFactory.cloth(Color("fff8eb"), 0.65))
 	_tongue = _part(head, "Tongue", MaterialFactory.cloth(Color("e46273"), 0.65))
+	_blush = _part(head, "Blush", MaterialFactory.makeup(Color.WHITE))
+	_lip_tint = _part(head, "LipTint", MaterialFactory.makeup(Color.WHITE))
+	_shadow = _part(head, "EyeShadow", MaterialFactory.makeup(Color.WHITE, true))
+	_lashes = _part(head, "LowerLashes", MaterialFactory.makeup(Color.WHITE, true))
 	for child in head.get_children():
 		if child.name.begins_with("Freckle"):
 			_spots.append(child)
@@ -89,6 +100,7 @@ func update(p: CharacterParams) -> bool:
 	if shape or p.mouth_style != _last.mouth_style or p.mouth_width != _last.mouth_width \
 			or p.mouth_height != _last.mouth_height:
 		_fit_mouth(p)
+	_fit_makeup(p)
 	# Teeth and tongue sit in the same light as the skin, so they warm with it.
 	_teeth.material_override.albedo_color = Color("fff8eb").lerp(p.skin, 0.08)
 	_tongue.material_override.albedo_color = Color("e46273").lerp(p.skin, 0.15)
@@ -247,6 +259,8 @@ func _fit_mouth(p: CharacterParams) -> void:
 		_upper_lip.mesh = _band(0.0, half, upper, 0.008, 0.014)
 		_lower_lip.mesh = _band(0.0, half, lower, 0.008, 0.018)
 	_mouth.mesh = _band(0.0, half, edge, 0.012)
+	_mouth_edge = edge
+	_mouth_half = half
 	_teeth.visible = style in ["grin", "laugh"]
 	_tongue.visible = style == "laugh"
 	if _teeth.visible:
@@ -259,6 +273,243 @@ func _fit_mouth(p: CharacterParams) -> void:
 			var bottom: float = edge.call(u * 0.68).x + 0.009
 			return Vector2(bottom, bottom + 0.061 * (1.0 - u * u))
 		_tongue.mesh = _band(0.0, half * 0.68, tongue, 0.021)
+
+
+## Cosmetics sit on the skin and follow it. Soft adds blush and a lip tint.
+## Bold also adds the eye look: a shadow and lower lashes, each from Mazat's recipes.
+func _fit_makeup(p: CharacterParams) -> void:
+	var on := p.makeup != "none"
+	var bold := p.makeup == "bold"
+	_blush.visible = on
+	_lip_tint.visible = on
+	_shadow.visible = bold and SHADOW_LOOKS.has(p.eye_shadow)
+	_lashes.visible = bold and LASH_STROKES.has(p.lower_lashes)
+	if not on:
+		return
+	var eye_y := _eyes.position.y
+	_blush.material_override.albedo_color = Color(p.skin.lerp(Color("d9707a"), 0.45), 0.5 if bold else 0.32)
+	_blush.mesh = _discs([Vector2(-0.5, eye_y - 0.13), Vector2(0.5, eye_y - 0.13)], Vector2(0.2, 0.15))
+	if _mouth_edge.is_valid():
+		_lip_tint.material_override.albedo_color = Color(Color("7e2446") if bold else Color("b5475f"), 0.7 if bold else 0.45)
+		var edge: Callable = _mouth_edge
+		var widened := func(u: float) -> Vector2:
+			var l: Vector2 = edge.call(u)
+			return Vector2(l.x - 0.012, l.y + 0.012)
+		_lip_tint.mesh = _band(0.0, _mouth_half * 1.04, widened, 0.0135)
+	if _shadow.visible:
+		_shadow.mesh = _eye_shadow_mesh(p)
+	if _lashes.visible:
+		_lashes.mesh = _lower_lash_mesh(p)
+
+
+## Shadow and lash recipes are adapted from Mazat (MIT, see THIRD_PARTY_NOTICES.md).
+## Mazat paints on a 1024px atlas. Its eye socket spans about 160 px across and
+## 82 px tall, so these constants convert atlas pixels to socket units.
+const LID_CENTRE_PX := 555.0
+const LID_HALF_WIDTH_PX := 80.0
+const LID_HALF_HEIGHT_PX := 41.0
+const LID_CENTRE_X_PX := 660.0
+const SHADOW_BASE := Color("7d4f86")
+# Lid depth, wrap past the outer corner, edge feather and lower rim depth, in atlas pixels.
+const SHADOW_LOOKS := {
+	"wash": {"lid": 13.0, "wing": 35.0, "feather": 9.0, "lower": 8.0},
+	"halo": {"lid": 15.0, "wing": 24.0, "feather": 9.0, "lower": 13.0},
+	"sweep": {"lid": 15.0, "wing": 43.0, "feather": 7.0, "lower": 9.0},
+	"sunset": {"lid": 14.0, "wing": 42.0, "feather": 4.0, "lower": 10.0},
+}
+# Each stroke is [root x, tip dx, tip dy, width] in atlas pixels, from the lower lid.
+const LASH_STROKES := {
+	"outer": [[713.0, 10.0, 5.0, 2.3], [721.0, 12.0, 5.0, 3.3]],
+	"dots": [[686.0, 0.0, 2.0, 1.4], [699.0, 0.0, 2.5, 2.1], [711.0, 0.0, 2.0, 2.4]],
+	"fan": [[692.0, 3.0, 4.0, 1.6], [707.0, 7.0, 6.0, 2.3], [719.0, 10.0, 5.0, 2.7]],
+}
+
+
+## Point on the eye socket, in head units. k runs from the inner corner (-1)
+## to the outer corner (+1) on either eye; y_px is the atlas height.
+func _socket_point(p: CharacterParams, side: float, k: float, y_px: float) -> Vector3:
+	var size := p.eye_size
+	var x := 0.358 * side * p.eye_spacing + side * k * 0.174 * size
+	var height := 1.0
+	match p.eye_shape:
+		"round": height = 1.24
+		"almond": height = 0.86
+		"relaxed": height = 0.64
+	var y := _eyes.position.y + (LID_CENTRE_PX - y_px) / LID_HALF_HEIGHT_PX * 0.066 * size * height
+	return Vector3(x, y, _depth(x, y) + 0.005)
+
+
+## Upper and lower lid margins in atlas pixels. The lids are ellipses in k.
+func _upper_margin(k: float) -> float:
+	return LID_CENTRE_PX - LID_HALF_HEIGHT_PX * sqrt(maxf(0.0, 1.0 - minf(k, 1.0) * minf(k, 1.0)))
+
+
+func _lower_margin(k: float) -> float:
+	return LID_CENTRE_PX + 40.0 * sqrt(maxf(0.0, 1.0 - minf(k, 1.0) * minf(k, 1.0)))
+
+
+func _bell(x: float, width: float) -> float:
+	return exp(-(x / width) * (x / width))
+
+
+func _eye_shadow_mesh(p: CharacterParams) -> ArrayMesh:
+	var look: Dictionary = SHADOW_LOOKS[p.eye_shadow]
+	var style := p.eye_shadow
+	var smoked := SHADOW_BASE.lerp(Color(46, 18, 33) / 255.0, 0.48)
+	var under := SHADOW_BASE.lerp(Color(1.0, 88.0 / 255.0, 111.0 / 255.0), 0.51) if style == "halo" \
+		else SHADOW_BASE.lerp(smoked, 0.14)
+	var light := SHADOW_BASE.lerp(Color(1.0, 239.0 / 255.0, 208.0 / 255.0), 0.91)
+	var wing_k: float = look.wing / LID_HALF_WIDTH_PX
+	const COLS := 40
+	const ROWS := 12
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var base := 0
+	for side in [-1.0, 1.0]:
+		for band in 2:
+			for i in COLS + 1:
+				var k := lerpf(-1.0, 1.0 + wing_k, float(i) / COLS)
+				var top := _upper_margin(k)
+				var bottom := _lower_margin(k)
+				var lift := _crease_top(k, look)
+				var drop := _crease_bottom(k, look)
+				var u := (50.0 + LID_HALF_WIDTH_PX * k) / 131.0
+				var tip := clampf((k - 1.0) / wing_k, 0.0, 1.0) if wing_k > 0.0 else 1.0
+				var inner := smoothstep(-0.05, 0.39, u)
+				var outer := smoothstep(0.45, 1.0, u)
+				var intensity := inner * (1.0 - pow(tip, 4.0))
+				var tip_bias := smoothstep(0.86, 1.13, u)
+				var upper_strength := (0.38 if style == "sweep" else 0.55) + 0.46 * outer
+				var lower_strength := _bell(u - 0.64, 0.39) if style == "halo" \
+					else smoothstep(0.36, 1.06, u) * (0.86 if style == "sunset" else 0.77)
+				var opacity := upper_strength if band == 0 else lower_strength
+				var hit := intensity * (opacity + (1.0 - opacity) * tip_bias)
+				var crease := lift if band == 0 else drop
+				var margin := top if band == 0 else bottom
+				for j in ROWS + 1:
+					var f := float(j) / ROWS
+					var y_px := lerpf(margin, crease, f)
+					# Fade at the lash line and at the crease edge, where the feather sits.
+					var edge := smoothstep(0.0, 0.3, f) * smoothstep(1.0, 0.75, f)
+					var colour := SHADOW_BASE if band == 0 else under
+					var alpha := hit * edge
+					if style == "sweep" and band == 0:
+						var wedge := outer * smoothstep(0.98, 0.42, tip) * edge * 0.48
+						colour = colour.lerp(smoked, wedge / maxf(alpha + wedge, 0.001))
+						alpha += wedge * (1.0 - alpha)
+					if (style == "halo" or style == "sunset") and band == 0:
+						var a := (top - y_px) * 1.0
+						var flash := _bell(u - 0.46, 0.16) * _bell(a - 14.0, 2.3) * 0.82
+						if style == "halo":
+							flash += _bell(u - 0.43, 0.19) * _bell(a - 11.0, 8.0) * 0.37
+						colour = colour.lerp(light, flash / maxf(alpha + flash, 0.001))
+						alpha += flash * (1.0 - alpha)
+					surface.set_color(Color(colour.r, colour.g, colour.b, clampf(alpha, 0.0, 1.0)))
+					surface.add_vertex(_socket_point(p, side, k, y_px))
+			_add_grid(surface, base, COLS, ROWS)
+			base += (COLS + 1) * (ROWS + 1)
+	surface.generate_normals()
+	return surface.commit()
+
+
+func _crease_top(k: float, look: Dictionary) -> float:
+	var top := _upper_margin(k)
+	var u := (50.0 + LID_HALF_WIDTH_PX * k) / 131.0
+	var inner := smoothstep(-0.05, 0.39, u)
+	if k <= 0.425:
+		return top - look.lid * (0.4 + inner * 0.6)
+	var tip_px: float = 530.0
+	var s := clampf((k - 0.425) / ((47.0 + look.wing) / LID_HALF_WIDTH_PX), 0.0, 1.0)
+	return (516.0 - look.lid) + (tip_px - 516.0 + look.lid) * pow(s, 1.55)
+
+
+func _crease_bottom(k: float, look: Dictionary) -> float:
+	var bottom := _lower_margin(k)
+	var u := (50.0 + LID_HALF_WIDTH_PX * k) / 131.0
+	if k < 0.55:
+		return bottom + look.lower * smoothstep(0.12, 0.62, u)
+	var s := clampf((k - 0.55) / ((37.0 + look.wing) / LID_HALF_WIDTH_PX), 0.0, 1.0)
+	return 591.0 + look.lower + (530.0 - 591.0 - look.lower) * pow(s, 1.23)
+
+
+## Adds a grid of (COLS+1) x (ROWS+1) vertices starting at base, as two triangles per cell.
+func _add_grid(surface: SurfaceTool, base: int, cols: int, rows: int) -> void:
+	for i in cols:
+		for j in rows:
+			var a := base + i * (rows + 1) + j
+			var b := a + rows + 1
+			for index in [a, a + 1, b, b, a + 1, b + 1]:
+				surface.add_index(index)
+
+
+func _lower_lash_mesh(p: CharacterParams) -> ArrayMesh:
+	var ink := Color("342127")
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for side in [-1.0, 1.0]:
+		for stroke in LASH_STROKES[p.lower_lashes]:
+			var root_k: float = (float(stroke[0]) - LID_CENTRE_X_PX) / LID_HALF_WIDTH_PX
+			var root_y: float = _lower_margin(root_k)
+			var tip_k: float = root_k + float(stroke[1]) / LID_HALF_WIDTH_PX
+			var tip_y: float = root_y + float(stroke[2])
+			var width: float = stroke[3]
+			if p.lower_lashes == "dots":
+				_add_dot(surface, p, side, root_k, root_y + float(stroke[2]), width, ink)
+				continue
+			# A tapered strip from the root to the tip, drawn in 4 segments.
+			const SEGMENTS := 4
+			for s in SEGMENTS:
+				var t0 := float(s) / SEGMENTS
+				var t1 := float(s + 1) / SEGMENTS
+				var k0 := lerpf(root_k, tip_k, t0)
+				var y0 := lerpf(root_y, tip_y, t0)
+				var k1 := lerpf(root_k, tip_k, t1)
+				var y1 := lerpf(root_y, tip_y, t1)
+				var w0 := width * (1.0 - t0)
+				var w1 := width * (1.0 - t1)
+				var quad := [Vector2(k0, y0 - w0), Vector2(k0, y0 + w0), Vector2(k1, y1 + w1), Vector2(k1, y1 - w1)]
+				for index in [0, 1, 2, 0, 2, 3]:
+					surface.set_color(Color(ink.r, ink.g, ink.b, 0.93))
+					var q: Vector2 = quad[index]
+					surface.add_vertex(_socket_point(p, side, q.x, q.y))
+	surface.generate_normals()
+	return surface.commit()
+
+
+## A small round dot of lash ink, centred on the lid margin.
+func _add_dot(surface: SurfaceTool, p: CharacterParams, side: float, k: float, y_px: float, radius: float, ink: Color) -> void:
+	const RIM := 12
+	var centre := _socket_point(p, side, k, y_px)
+	for n in RIM:
+		var a0 := TAU * n / RIM
+		var a1 := TAU * (n + 1) / RIM
+		var p0 := _socket_point(p, side, k + cos(a0) * radius / LID_HALF_WIDTH_PX, y_px + sin(a0) * radius)
+		var p1 := _socket_point(p, side, k + cos(a1) * radius / LID_HALF_WIDTH_PX, y_px + sin(a1) * radius)
+		surface.set_color(Color(ink.r, ink.g, ink.b, 0.93))
+		surface.add_vertex(centre)
+		surface.set_color(Color(ink.r, ink.g, ink.b, 0.93))
+		surface.add_vertex(p0)
+		surface.set_color(Color(ink.r, ink.g, ink.b, 0.93))
+		surface.add_vertex(p1)
+
+
+## One flat, translucent disc per centre, laid on the skin surface.
+func _discs(centers: Array, radii: Vector2) -> ArrayMesh:
+	const RIM := 24
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for c: Vector2 in centers:
+		var centre := Vector3(c.x, c.y, _depth(c.x, c.y) + 0.004)
+		for k in RIM:
+			var a0 := TAU * k / RIM
+			var a1 := TAU * (k + 1) / RIM
+			var p0 := Vector2(c.x + radii.x * cos(a0), c.y + radii.y * sin(a0))
+			var p1 := Vector2(c.x + radii.x * cos(a1), c.y + radii.y * sin(a1))
+			surface.add_vertex(centre)
+			surface.add_vertex(Vector3(p0.x, p0.y, _depth(p0.x, p0.y) + 0.004))
+			surface.add_vertex(Vector3(p1.x, p1.y, _depth(p1.x, p1.y) + 0.004))
+	surface.generate_normals()
+	return surface.commit()
 
 
 ## Lay each strip across the cheek, including its vertical curvature.

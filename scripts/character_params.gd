@@ -13,8 +13,12 @@ const MOUTHS := {"smile": "Smile", "neutral": "Neutral", "smirk": "Smirk", "grin
 	"laugh": "Laugh", "frown": "Frown", "surprise": "Surprised"}
 const BROWS := {"soft": "Soft", "straight": "Straight", "arched": "Arched", "angled": "Angled",
 	"worried": "Worried", "none": "None"}
+const MAKEUPS := {"none": "None", "soft": "Soft", "bold": "Bold"}
+const EYE_SHADOWS := {"none": "None", "wash": "Wash", "halo": "Halo", "sweep": "Sweep", "sunset": "Sunset"}
+const LOWER_LASHES := {"none": "None", "outer": "Outer", "dots": "Dots", "fan": "Fan"}
 const FACE_STYLES := {"face_shape": FACE_SHAPES, "eye_shape": EYE_SHAPES,
-	"mouth_style": MOUTHS, "brow_style": BROWS}
+	"mouth_style": MOUTHS, "brow_style": BROWS, "makeup": MAKEUPS,
+	"eye_shadow": EYE_SHADOWS, "lower_lashes": LOWER_LASHES}
 const FACE_RANGES := {
 	"jaw_width": Vector2(0.8, 1.16), "chin_length": Vector2(0.85, 1.15),
 	"eye_size": Vector2(0.7, 1.2), "eye_spacing": Vector2(0.82, 1.18),
@@ -46,6 +50,9 @@ var mouth_style := "smile"
 var mouth_width := 1.0
 var mouth_height := 0.0
 var brow_style := "soft"
+var makeup := "none"
+var eye_shadow := "wash"
+var lower_lashes := "outer"
 var brow_thickness := 1.0
 var brow_height := 0.0
 var brow_tilt := 0.0
@@ -123,9 +130,11 @@ func copy_face(source: CharacterParams) -> void:
 
 ## Clamps every value into a sane range and coerces the enumerated fields.
 func normalize() -> CharacterParams:
+	# An unknown value falls back to this property's default, not to the first option.
+	var defaults := CharacterParams.new()
 	for prop in FACE_STYLES:
 		if not FACE_STYLES[prop].has(get(prop)):
-			set(prop, FACE_STYLES[prop].keys()[0])
+			set(prop, defaults.get(prop))
 	for prop in FACE_RANGES:
 		var limits: Vector2 = FACE_RANGES[prop]
 		set(prop, clampf(get(prop), limits.x, limits.y))

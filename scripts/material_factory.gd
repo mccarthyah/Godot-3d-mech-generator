@@ -49,6 +49,19 @@ static func hair(color: Color) -> StandardMaterial3D:
 	return material
 
 
+## Translucent cosmetic layer over the skin. The colour's alpha sets its strength.
+## Set vertex_colors when each vertex carries its own colour and alpha.
+static func makeup(color: Color, vertex_colors := false) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.vertex_color_use_as_albedo = vertex_colors
+	material.vertex_color_is_srgb = true
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.roughness = 0.5
+	material.metallic = 0.0
+	return material
+
+
 static func eye_white() -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
 	material.albedo_color = Color(0.94, 0.89, 0.83)
