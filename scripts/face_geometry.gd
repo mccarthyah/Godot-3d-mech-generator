@@ -282,8 +282,10 @@ func _fit_makeup(p: CharacterParams) -> void:
 	var bold := p.makeup == "bold"
 	_blush.visible = on
 	_lip_tint.visible = on
-	_shadow.visible = bold and SHADOW_LOOKS.has(p.eye_shadow)
-	_lashes.visible = bold and LASH_STROKES.has(p.lower_lashes)
+	# The eye look is fitted to the procedural eye rings, so it is off in natural mode.
+	var eye_look := bold and not _natural
+	_shadow.visible = eye_look and SHADOW_LOOKS.has(p.eye_shadow)
+	_lashes.visible = eye_look and LASH_STROKES.has(p.lower_lashes)
 	if not on:
 		return
 	var eye_y := _eyes.position.y
@@ -309,12 +311,15 @@ const LID_CENTRE_PX := 555.0
 const LID_HALF_WIDTH_PX := 80.0
 const LID_HALF_HEIGHT_PX := 41.0
 const LID_CENTRE_X_PX := 660.0
+# The eye ring's lid edge, in unscaled eye-node units (see avatar_details.gd).
+const LID_RING_HALF_WIDTH := 0.176
+const LID_RING_HALF_HEIGHT := 0.2
 const SHADOW_BASE := Color("7d4f86")
 # Mazat's atlas eyes are larger in proportion, so the same recipe needs deeper
 # shading and longer lashes to read on these procedural eyes.
-const SHADOW_DEPTH := 2.5
-const LASH_LENGTH := 2.5
-const LASH_THICKNESS := 2.0
+const SHADOW_DEPTH := 1.0
+const LASH_LENGTH := 1.6
+const LASH_THICKNESS := 1.0
 # Lid depth, wrap past the outer corner, edge feather and lower rim depth, in atlas pixels.
 const SHADOW_LOOKS := {
 	"wash": {"lid": 13.0, "wing": 35.0, "feather": 9.0, "lower": 8.0},
@@ -330,18 +335,13 @@ const LASH_STROKES := {
 }
 
 
-## Point on the eye socket, in head units. k runs from the inner corner (-1)
-## to the outer corner (+1) on either eye; y_px is the atlas height.
-func _socket_point(p: CharacterParams, side: float, k: float, y_px: float) -> Vector3:
-	var size := p.eye_size
-	var x := 0.358 * side * p.eye_spacing + side * k * 0.174 * size
-	var height := 1.0
-	match p.eye_shape:
-		"round": height = 1.24
-		"almond": height = 0.86
-		"relaxed": height = 0.64
-	var y := _eyes.position.y + (LID_CENTRE_PX - y_px) / LID_HALF_HEIGHT_PX * 0.066 * size * height
-	return Vector3(x, y, _depth(x, y) + 0.005)
+## Point on an eye's lid, in head units. k runs from the inner corner (-1) to the
+## outer corner (+1); y_px is the atlas height. The eye node carries the socket's
+## position, tilt, shape and size, so the lid follows the eye ring exactly.
+func _socket_point(eye: Node3D, side: float, k: float, y_px: float) -> Vector3:
+	var local := Vector3(side * k * LID_RING_HALF_WIDTH, (LID_CENTRE_PX - y_px) / LID_HALF_HEIGHT_PX * LID_RING_HALF_HEIGHT, 0.0)
+	var head := _eyes.transform * eye.transform * local
+	return Vector3(head.x, head.y, _depth(head.x, head.y) + 0.012)
 
 
 ## Upper and lower lid margins in atlas pixels. The lids are ellipses in k.
@@ -370,7 +370,9 @@ func _eye_shadow_mesh(p: CharacterParams) -> ArrayMesh:
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var base := 0
-	for side in [-1.0, 1.0]:
+	for e in 2:
+		var eye := _eyes.get_child(e) as Node3D
+		var side := -1.0 if e == 0 else 1.0
 		for band in 2:
 			for i in COLS + 1:
 				var k := lerpf(-1.0, 1.0 + wing_k, float(i) / COLS)
@@ -410,7 +412,7 @@ func _eye_shadow_mesh(p: CharacterParams) -> ArrayMesh:
 						colour = colour.lerp(light, flash / maxf(alpha + flash, 0.001))
 						alpha += flash * (1.0 - alpha)
 					surface.set_color(Color(colour.r, colour.g, colour.b, clampf(alpha, 0.0, 1.0)))
-					surface.add_vertex(_socket_point(p, side, k, y_px))
+					surface.add_vertex(_socket_point(eye, side, k, y_px))
 			_add_grid(surface, base, COLS, ROWS)
 			base += (COLS + 1) * (ROWS + 1)
 	surface.generate_normals()
@@ -451,7 +453,9 @@ func _lower_lash_mesh(p: CharacterParams) -> ArrayMesh:
 	var ink := Color("342127")
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for side in [-1.0, 1.0]:
+	for i in 2:
+		var eye := _eyes.get_child(i) as Node3D
+		var side := -1.0 if i == 0 else 1.0
 		for stroke in LASH_STROKES[p.lower_lashes]:
 			var root_k: float = (float(stroke[0]) - LID_CENTRE_X_PX) / LID_HALF_WIDTH_PX
 			var root_y: float = _lower_margin(root_k)
@@ -459,7 +463,7 @@ func _lower_lash_mesh(p: CharacterParams) -> ArrayMesh:
 			var tip_y: float = root_y + float(stroke[2]) * LASH_LENGTH
 			var width: float = stroke[3] * LASH_THICKNESS
 			if p.lower_lashes == "dots":
-				_add_dot(surface, p, side, root_k, root_y + float(stroke[2]) * LASH_LENGTH, width, ink)
+				_add_dot(surface, eye, side, root_k, root_y + float(stroke[2]) * LASH_LENGTH, width, ink)
 				continue
 			# A tapered strip from the root to the tip, drawn in 4 segments.
 			const SEGMENTS := 4
@@ -476,20 +480,20 @@ func _lower_lash_mesh(p: CharacterParams) -> ArrayMesh:
 				for index in [0, 1, 2, 0, 2, 3]:
 					surface.set_color(Color(ink.r, ink.g, ink.b, 0.93))
 					var q: Vector2 = quad[index]
-					surface.add_vertex(_socket_point(p, side, q.x, q.y))
+					surface.add_vertex(_socket_point(eye, side, q.x, q.y))
 	surface.generate_normals()
 	return surface.commit()
 
 
 ## A small round dot of lash ink, centred on the lid margin.
-func _add_dot(surface: SurfaceTool, p: CharacterParams, side: float, k: float, y_px: float, radius: float, ink: Color) -> void:
+func _add_dot(surface: SurfaceTool, eye: Node3D, side: float, k: float, y_px: float, radius: float, ink: Color) -> void:
 	const RIM := 12
-	var centre := _socket_point(p, side, k, y_px)
+	var centre := _socket_point(eye, side, k, y_px)
 	for n in RIM:
 		var a0 := TAU * n / RIM
 		var a1 := TAU * (n + 1) / RIM
-		var p0 := _socket_point(p, side, k + cos(a0) * radius / LID_HALF_WIDTH_PX, y_px + sin(a0) * radius)
-		var p1 := _socket_point(p, side, k + cos(a1) * radius / LID_HALF_WIDTH_PX, y_px + sin(a1) * radius)
+		var p0 := _socket_point(eye, side, k + cos(a0) * radius / LID_HALF_WIDTH_PX, y_px + sin(a0) * radius)
+		var p1 := _socket_point(eye, side, k + cos(a1) * radius / LID_HALF_WIDTH_PX, y_px + sin(a1) * radius)
 		surface.set_color(Color(ink.r, ink.g, ink.b, 0.93))
 		surface.add_vertex(centre)
 		surface.set_color(Color(ink.r, ink.g, ink.b, 0.93))

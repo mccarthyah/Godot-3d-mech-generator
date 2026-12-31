@@ -99,6 +99,15 @@ func _run() -> void:
 		_check(lashes.visible and lashes.mesh.get_surface_count() == 1, "Lash style %s should build" % style)
 		_check(lashes.mesh.get_aabb().size.y < 0.1, "Lashes should stay small under the lid (%s)" % style)
 
+	# The eye look must sit on the eye rings, not on the cheek below them.
+	p.lower_lashes = "outer"
+	character.set_params(p)
+	character._rebuild()
+	var eye_centre_y: float = head.get_node("Eyes").position.y
+	var lash_box: AABB = lashes.mesh.get_aabb()
+	_check(absf(lash_box.get_center().y - eye_centre_y) < 0.25, "Lashes should sit beside the eye, not on the cheek")
+	_check(shadow.mesh.get_aabb().get_center().y > eye_centre_y - 0.25, "Shadow should sit on the lid, not below it")
+
 	p.makeup = "soft"
 	p.eye_shadow = "wash"
 	p.lower_lashes = "outer"
