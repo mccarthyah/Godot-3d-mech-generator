@@ -155,7 +155,8 @@ func _organic_limb(parent: Node3D, end: Vector3, upper: float, lower: float, dep
 		var r := lower * maxf(0.001, cos(angle))
 		rows.append(Vector4(r, distance + lower * sin(angle), r * depth, 0.0))
 	var limb := part(parent, MeshFactory.profile(rows, 32), origin, Vector3.ONE, color, "limb")
-	var axis := end.normalized()
+	# A zero-length segment has no direction; treat it as upright rather than NaN.
+	var axis := end.normalized() if end.length_squared() > 0.0000001 else Vector3.UP
 	limb.quaternion = Quaternion(Vector3.RIGHT, PI) if axis.dot(Vector3.UP) < -0.99999 else Quaternion(Vector3.UP, axis)
 
 # A rounded joint collar stays with the proximal pivot, covering the hinge
@@ -1271,7 +1272,9 @@ func _animate_special() -> void:
 			arms[i].rotation.z = sin(phase + PI * i) * (0.35 if moving else 0.08)
 	for i in wings.size():
 		var side := -1.0 if i == 0 else 1.0
-		var flap := 12.0 if motion == "Fly" else (phase / clock if moving else 2.0 if motion == "Idle" else 4.5)
+		# The moving rate is the gait rate itself; dividing phase by clock gave NaN at clock zero.
+		var gait_flap: float = 8.0 if motion == "Run" else 2.0 if motion == "Idle" else 4.5
+		var flap := 12.0 if motion == "Fly" else (gait_flap if moving else 2.0 if motion == "Idle" else 4.5)
 		wings[i].rotation.z = side * sin(clock * flap) * (0.55 if moving or motion == "Fly" else 0.08)
 	if motion == "Fly":
 		body_root.position.y += 0.55 * sin(PI * clampf(clock / 2.8, 0.0, 1.0))

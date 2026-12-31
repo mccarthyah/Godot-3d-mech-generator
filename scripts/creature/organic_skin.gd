@@ -509,8 +509,17 @@ func _make_rig() -> void:
 		# Flat bones are independent driver transforms relative to the
 		# creature root; their rest inverses are explicit Skin binds.
 		rig.set_bone_pose_position(i,rest[i].origin)
-		rig.set_bone_pose_rotation(i,rest[i].basis.orthonormalized().get_rotation_quaternion())
+		rig.set_bone_pose_rotation(i,_bone_rotation(rest[i].basis))
 		rig.set_bone_pose_scale(i,rest[i].basis.get_scale())
+
+# A driver squashed flat or to zero scale (for example a folded wing or a hidden
+# bone) has no rotation to recover. Identity keeps the pose finite and avoids
+# Godot's "Basis must be normalized" error on every frame.
+static func _bone_rotation(basis: Basis) -> Quaternion:
+	if absf(basis.determinant()) < 0.0000001 or basis.x.length_squared() < 0.000000000001 \
+			or basis.y.length_squared() < 0.000000000001 or basis.z.length_squared() < 0.000000000001:
+		return Quaternion()
+	return basis.orthonormalized().get_rotation_quaternion()
 
 func _skin() -> Skin:
 	var result := Skin.new()
@@ -527,7 +536,7 @@ func update_pose() -> void:
 	for i in drivers.size():
 		var pose: Transform3D = root_inverse*drivers[i].global_transform
 		rig.set_bone_pose_position(i,pose.origin)
-		rig.set_bone_pose_rotation(i,pose.basis.orthonormalized().get_rotation_quaternion())
+		rig.set_bone_pose_rotation(i,_bone_rotation(pose.basis))
 		rig.set_bone_pose_scale(i,pose.basis.get_scale())
 		if bone_boxes[i].size.length_squared()>0.0000001:
 			var b: AABB = (pose*rest[i].affine_inverse())*bone_boxes[i]

@@ -336,6 +336,11 @@ func export_copy() -> Node3D:
 ## AnimationPlayer's clips are written as glTF animations with the model.
 func export_glb(path: String) -> Error:
 	var avatar := export_copy()
+	# Placeholder face parts (closed lids, hidden teeth) have no mesh yet. The copy
+	# is ours to change, so drop them rather than have glTF warn about each one.
+	for child in avatar.find_children("*", "MeshInstance3D", true, false):
+		if (child as MeshInstance3D).mesh == null:
+			child.free()
 	var err := ModelExport.write_scene(avatar, path)
 	avatar.free()
 	return err
