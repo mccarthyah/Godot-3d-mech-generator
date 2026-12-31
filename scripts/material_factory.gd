@@ -7,6 +7,10 @@ static func skin(color: Color) -> StandardMaterial3D:
 	material.albedo_color = color
 	material.roughness = 0.55
 	material.metallic = 0.0
+	# Light scatters under skin, which softens the hard, plastic edge of flat albedo.
+	material.subsurf_scatter_enabled = true
+	material.subsurf_scatter_skin_mode = true
+	material.subsurf_scatter_strength = 0.35
 	return material
 
 
@@ -21,8 +25,11 @@ static func cloth(color: Color, roughness: float) -> StandardMaterial3D:
 static func hair(color: Color) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
 	material.albedo_color = color
-	material.roughness = 0.85
+	material.roughness = 0.6
 	material.metallic = 0.0
+	# Strands catch a stretched highlight across their length instead of a flat matte sheen.
+	material.anisotropy_enabled = true
+	material.anisotropy = 0.6
 	return material
 
 
