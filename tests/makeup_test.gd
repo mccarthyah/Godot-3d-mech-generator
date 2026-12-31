@@ -14,6 +14,20 @@ func _check(ok: bool, message: String) -> void:
 
 
 
+func _all_front_facing(mesh: ArrayMesh) -> bool:
+	var arrays := mesh.surface_get_arrays(0)
+	var v: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var idx: Variant = arrays[Mesh.ARRAY_INDEX]
+	var count: int = idx.size() if idx != null else v.size()
+	for t in range(0, count, 3):
+		var a := v[idx[t]] if idx != null else v[t]
+		var b := v[idx[t + 1]] if idx != null else v[t + 1]
+		var c := v[idx[t + 2]] if idx != null else v[t + 2]
+		if (b - a).cross(c - a).z < -0.000001:
+			return false
+	return true
+
+
 func _max_alpha(mesh: ArrayMesh) -> float:
 	var alpha := 0.0
 	for c in mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]:
@@ -107,6 +121,20 @@ func _run() -> void:
 	var lash_box: AABB = lashes.mesh.get_aabb()
 	_check(absf(lash_box.get_center().y - eye_centre_y) < 0.25, "Lashes should sit beside the eye, not on the cheek")
 	_check(shadow.mesh.get_aabb().get_center().y > eye_centre_y - 0.25, "Shadow should sit on the lid, not below it")
+
+	# Every overlay triangle must face the camera, or one eye is culled.
+	for look in ["wash", "halo", "sweep", "sunset"]:
+		p.eye_shadow = look
+		character.set_params(p)
+		character._rebuild()
+		_check(_all_front_facing(shadow.mesh), "Shadow %s has back-facing triangles" % look)
+	for style in ["outer", "dots", "fan"]:
+		p.lower_lashes = style
+		character.set_params(p)
+		character._rebuild()
+		_check(_all_front_facing(lashes.mesh), "Lashes %s have back-facing triangles" % style)
+	p.eye_shadow = "wash"
+	p.lower_lashes = "outer"
 
 	p.makeup = "soft"
 	p.eye_shadow = "wash"

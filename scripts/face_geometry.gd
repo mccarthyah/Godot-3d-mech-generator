@@ -367,13 +367,14 @@ func _eye_shadow_mesh(p: CharacterParams) -> ArrayMesh:
 	var wing_k: float = look.wing / LID_HALF_WIDTH_PX
 	const COLS := 40
 	const ROWS := 12
-	var surface := SurfaceTool.new()
-	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var base := 0
+	var verts := PackedVector3Array()
+	var colours := PackedColorArray()
+	var tris := PackedInt32Array()
 	for e in 2:
 		var eye := _eyes.get_child(e) as Node3D
 		var side := -1.0 if e == 0 else 1.0
 		for band in 2:
+			var base := verts.size()
 			for i in COLS + 1:
 				var k := lerpf(-1.0, 1.0 + wing_k, float(i) / COLS)
 				var top := _upper_margin(k)
@@ -405,18 +406,16 @@ func _eye_shadow_mesh(p: CharacterParams) -> ArrayMesh:
 						colour = colour.lerp(smoked, wedge / maxf(alpha + wedge, 0.001))
 						alpha += wedge * (1.0 - alpha)
 					if (style == "halo" or style == "sunset") and band == 0:
-						var a := (top - y_px) * 1.0
+						var a := top - y_px
 						var flash := _bell(u - 0.46, 0.16) * _bell(a - 14.0, 2.3) * 0.82
 						if style == "halo":
 							flash += _bell(u - 0.43, 0.19) * _bell(a - 11.0, 8.0) * 0.37
 						colour = colour.lerp(light, flash / maxf(alpha + flash, 0.001))
 						alpha += flash * (1.0 - alpha)
-					surface.set_color(Color(colour.r, colour.g, colour.b, clampf(alpha, 0.0, 1.0)))
-					surface.add_vertex(_socket_point(eye, side, k, y_px))
-			_add_grid(surface, base, COLS, ROWS)
-			base += (COLS + 1) * (ROWS + 1)
-	surface.generate_normals()
-	return surface.commit()
+					colours.append(Color(colour.r, colour.g, colour.b, clampf(alpha, 0.0, 1.0)))
+					verts.append(_socket_point(eye, side, k, y_px))
+			_add_grid(tris, base, COLS, ROWS)
+	return _overlay_mesh(verts, colours, tris)
 
 
 func _crease_top(k: float, look: Dictionary) -> float:
@@ -440,19 +439,39 @@ func _crease_bottom(k: float, look: Dictionary) -> float:
 
 
 ## Adds a grid of (COLS+1) x (ROWS+1) vertices starting at base, as two triangles per cell.
-func _add_grid(surface: SurfaceTool, base: int, cols: int, rows: int) -> void:
+func _add_grid(tris: PackedInt32Array, base: int, cols: int, rows: int) -> void:
 	for i in cols:
 		for j in rows:
 			var a := base + i * (rows + 1) + j
 			var b := a + rows + 1
-			for index in [a, a + 1, b, b, a + 1, b + 1]:
-				surface.add_index(index)
+			tris.append_array([a, a + 1, b, b, a + 1, b + 1])
+
+
+## Builds a triangle list whose faces all point toward the camera. The mirrored
+## eye and the lower band run the grid the other way, so each triangle is
+## checked and flipped if it faces away. Otherwise the back faces are culled.
+func _overlay_mesh(verts: PackedVector3Array, colours: PackedColorArray, tris: PackedInt32Array) -> ArrayMesh:
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for t in range(0, tris.size(), 3):
+		var ids := [tris[t], tris[t + 1], tris[t + 2]]
+		var a := verts[ids[0]]
+		var b := verts[ids[1]]
+		var c := verts[ids[2]]
+		if (b - a).cross(c - a).z < 0.0:
+			ids = [ids[0], ids[2], ids[1]]
+		for id in ids:
+			surface.set_color(colours[id])
+			surface.add_vertex(verts[id])
+	surface.generate_normals()
+	return surface.commit()
 
 
 func _lower_lash_mesh(p: CharacterParams) -> ArrayMesh:
 	var ink := Color("342127")
-	var surface := SurfaceTool.new()
-	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var verts := PackedVector3Array()
+	var colours := PackedColorArray()
+	var tris := PackedInt32Array()
 	for i in 2:
 		var eye := _eyes.get_child(i) as Node3D
 		var side := -1.0 if i == 0 else 1.0
@@ -463,7 +482,7 @@ func _lower_lash_mesh(p: CharacterParams) -> ArrayMesh:
 			var tip_y: float = root_y + float(stroke[2]) * LASH_LENGTH
 			var width: float = stroke[3] * LASH_THICKNESS
 			if p.lower_lashes == "dots":
-				_add_dot(surface, eye, side, root_k, root_y + float(stroke[2]) * LASH_LENGTH, width, ink)
+				_add_dot(verts, colours, tris, eye, side, root_k, root_y + float(stroke[2]) * LASH_LENGTH, width, ink)
 				continue
 			# A tapered strip from the root to the tip, drawn in 4 segments.
 			const SEGMENTS := 4
@@ -477,29 +496,26 @@ func _lower_lash_mesh(p: CharacterParams) -> ArrayMesh:
 				var w0 := width * (1.0 - t0)
 				var w1 := width * (1.0 - t1)
 				var quad := [Vector2(k0, y0 - w0), Vector2(k0, y0 + w0), Vector2(k1, y1 + w1), Vector2(k1, y1 - w1)]
-				for index in [0, 1, 2, 0, 2, 3]:
-					surface.set_color(Color(ink.r, ink.g, ink.b, 0.93))
-					var q: Vector2 = quad[index]
-					surface.add_vertex(_socket_point(eye, side, q.x, q.y))
-	surface.generate_normals()
-	return surface.commit()
+				var base := verts.size()
+				for q: Vector2 in quad:
+					colours.append(Color(ink.r, ink.g, ink.b, 0.93))
+					verts.append(_socket_point(eye, side, q.x, q.y))
+				tris.append_array([base, base + 1, base + 2, base, base + 2, base + 3])
+	return _overlay_mesh(verts, colours, tris)
 
 
 ## A small round dot of lash ink, centred on the lid margin.
-func _add_dot(surface: SurfaceTool, eye: Node3D, side: float, k: float, y_px: float, radius: float, ink: Color) -> void:
+func _add_dot(verts: PackedVector3Array, colours: PackedColorArray, tris: PackedInt32Array, eye: Node3D, side: float, k: float, y_px: float, radius: float, ink: Color) -> void:
 	const RIM := 12
-	var centre := _socket_point(eye, side, k, y_px)
+	var base := verts.size()
+	verts.append(_socket_point(eye, side, k, y_px))
+	colours.append(Color(ink.r, ink.g, ink.b, 0.93))
 	for n in RIM:
 		var a0 := TAU * n / RIM
-		var a1 := TAU * (n + 1) / RIM
-		var p0 := _socket_point(eye, side, k + cos(a0) * radius / LID_HALF_WIDTH_PX, y_px + sin(a0) * radius)
-		var p1 := _socket_point(eye, side, k + cos(a1) * radius / LID_HALF_WIDTH_PX, y_px + sin(a1) * radius)
-		surface.set_color(Color(ink.r, ink.g, ink.b, 0.93))
-		surface.add_vertex(centre)
-		surface.set_color(Color(ink.r, ink.g, ink.b, 0.93))
-		surface.add_vertex(p0)
-		surface.set_color(Color(ink.r, ink.g, ink.b, 0.93))
-		surface.add_vertex(p1)
+		verts.append(_socket_point(eye, side, k + cos(a0) * radius / LID_HALF_WIDTH_PX, y_px + sin(a0) * radius))
+		colours.append(Color(ink.r, ink.g, ink.b, 0.93))
+	for n in RIM:
+		tris.append_array([base, base + 1 + n, base + 1 + (n + 1) % RIM])
 
 
 ## One flat, translucent disc per centre, laid on the skin surface.
