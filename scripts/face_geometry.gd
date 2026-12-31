@@ -89,6 +89,9 @@ func update(p: CharacterParams) -> bool:
 	if shape or p.mouth_style != _last.mouth_style or p.mouth_width != _last.mouth_width \
 			or p.mouth_height != _last.mouth_height:
 		_fit_mouth(p)
+	# Teeth and tongue sit in the same light as the skin, so they warm with it.
+	_teeth.material_override.albedo_color = Color("fff8eb").lerp(p.skin, 0.08)
+	_tongue.material_override.albedo_color = Color("e46273").lerp(p.skin, 0.15)
 	# Character.set_params replaces its normalized copy on each edit.
 	_last = p
 	return shape

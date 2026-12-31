@@ -67,6 +67,7 @@ var _content: VBoxContainer
 var _main_scroll: ScrollContainer
 var _face_scroll: ScrollContainer
 var _suspend := false
+var _beard_link: CheckBox
 var _value_labels := {}
 var _value_formats := {}
 var _sliders := {}
@@ -260,6 +261,8 @@ func set_params(new_params: CharacterParams) -> void:
 		_sliders[prop].value = _params.get(prop)
 	for prop in _pickers:
 		_pickers[prop].color = _params.get(prop)
+	if _beard_link != null:
+		_beard_link.button_pressed = _params.beard_follows_hair
 	for prop in _options:
 		var info: Dictionary = _options[prop]
 		var values: Array = info["values"]
@@ -692,6 +695,12 @@ func _build_outfit_section() -> void:
 	_color("Shoes", "shoe_color", LEATHERS)
 	_color("Gloves", "glove_color", LEATHERS)
 	_color("Beard", "beard_color", Palettes.HAIR)
+	var link := CheckBox.new()
+	link.text = "Beard matches hair colour"
+	link.button_pressed = _params.beard_follows_hair
+	link.toggled.connect(_on_beard_link)
+	_content.add_child(link)
+	_beard_link = link
 	_slider("Sleeve length", 0.0, 1.0, 0.01, "sleeve_length", "%.0f%%")
 	_slider("Hem length", 0.0, 1.0, 0.01, "bottom_length", "%.0f%%")
 
@@ -940,7 +949,31 @@ func _on_color(color: Color, prop: String) -> void:
 	if _suspend:
 		return
 	_params.set(prop, color)
+	if prop == "beard_color":
+		_params.beard_follows_hair = false
+	elif prop == "hair_color" and _params.beard_follows_hair:
+		_params.beard_color = color
+		_sync_beard_picker()
 	_apply(prop)
+
+
+## Re-links or releases the beard colour from the hair colour.
+func _on_beard_link(on: bool) -> void:
+	if _suspend:
+		return
+	_params.beard_follows_hair = on
+	if on:
+		_params.beard_color = _params.hair_color
+		_sync_beard_picker()
+	_apply("beard_link")
+
+
+func _sync_beard_picker() -> void:
+	if not _pickers.has("beard_color"):
+		return
+	_suspend = true
+	_pickers["beard_color"].color = _params.beard_color
+	_suspend = false
 
 
 func _on_swatch(prop: String, color: Color) -> void:

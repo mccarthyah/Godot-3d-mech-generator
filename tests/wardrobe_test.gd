@@ -115,6 +115,8 @@ func _run() -> void:
 	p.facial_hair = "braids"
 	p.shoe_color = Color("ab3012")
 	p.glove_color = Color("7835ab")
+	# Picking a beard colour unlinks it from the hair, as the creator does.
+	p.beard_follows_hair = false
 	p.beard_color = Color("c87631")
 	p.hat = "wizard"
 	p.outfit = "astral"

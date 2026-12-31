@@ -66,6 +66,8 @@ var facial_hair := "none"
 var shoe_color := Color("293147")
 var glove_color := Color("783f30")
 var beard_color := Color("503039")
+## While true, the beard takes the hair colour whenever normalize runs.
+var beard_follows_hair := true
 var hat_color := Color("6640a7")
 var cape_color := Color("a82652")
 
@@ -105,6 +107,7 @@ func duplicate() -> CharacterParams:
 	copy.shoe_color = shoe_color
 	copy.glove_color = glove_color
 	copy.beard_color = beard_color
+	copy.beard_follows_hair = beard_follows_hair
 	copy.hat_color = hat_color
 	copy.cape_color = cape_color
 	return copy
@@ -126,6 +129,8 @@ func normalize() -> CharacterParams:
 	for prop in FACE_RANGES:
 		var limits: Vector2 = FACE_RANGES[prop]
 		set(prop, clampf(get(prop), limits.x, limits.y))
+	if beard_follows_hair:
+		beard_color = hair_color
 	if body_style not in ["stylized", "natural"]:
 		body_style = "stylized"
 	height = clampf(height, 1.45, 2.05)
@@ -168,6 +173,7 @@ func to_dict() -> Dictionary:
 		"shoe_color": shoe_color.to_html(),
 		"glove_color": glove_color.to_html(),
 		"beard_color": beard_color.to_html(),
+		"beard_follows_hair": beard_follows_hair,
 		"hat": hat,
 		"cape": cape,
 		"armor": armor,
@@ -214,4 +220,7 @@ static func parse(data: Variant) -> CharacterParams:
 			params.set(prop, Color.from_string(d[prop], params.get(prop)))
 	# Beards were added in version 3 and start out matching the hair.
 	params.beard_color = Color.from_string(str(d.get("beard_color", "")), params.hair_color)
+	# Saves before the link existed keep a beard that differs from the hair as its own colour.
+	var follows: Variant = d.get("beard_follows_hair")
+	params.beard_follows_hair = follows if follows is bool else params.beard_color == params.hair_color
 	return params.normalize()

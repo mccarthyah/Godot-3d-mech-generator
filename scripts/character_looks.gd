@@ -77,4 +77,5 @@ static func generate(rng: RandomNumberGenerator, style: String) -> CharacterPara
 	fresh.shoe_color = _pick(rng, LEATHERS)
 	fresh.glove_color = fresh.shoe_color if rng.randf() < 0.7 else fresh.top_color
 	fresh.beard_color = fresh.hair_color
+	fresh.beard_follows_hair = true
 	return fresh
