@@ -313,13 +313,15 @@ const LID_HALF_HEIGHT_PX := 41.0
 const LID_CENTRE_X_PX := 660.0
 # The eye ring's lid edge, in unscaled eye-node units (see avatar_details.gd).
 const LID_RING_HALF_WIDTH := 0.176
-const LID_RING_HALF_HEIGHT := 0.2
+# The lash outline oval in avatar_details.gd is centred 0.016 above the eye node.
+const LID_RING_CENTRE_Y := 0.016
+const LID_RING_HALF_HEIGHT := 0.215
 const SHADOW_BASE := Color("7d4f86")
 # Mazat's atlas eyes are larger in proportion, so the same recipe needs deeper
 # shading and longer lashes to read on these procedural eyes.
 const SHADOW_DEPTH := 1.0
-const LASH_LENGTH := 1.6
-const LASH_THICKNESS := 1.0
+const LASH_LENGTH := 2.5
+const LASH_THICKNESS := 1.6
 # Lid depth, wrap past the outer corner, edge feather and lower rim depth, in atlas pixels.
 const SHADOW_LOOKS := {
 	"wash": {"lid": 13.0, "wing": 35.0, "feather": 9.0, "lower": 8.0},
@@ -339,7 +341,7 @@ const LASH_STROKES := {
 ## outer corner (+1); y_px is the atlas height. The eye node carries the socket's
 ## position, tilt, shape and size, so the lid follows the eye ring exactly.
 func _socket_point(eye: Node3D, side: float, k: float, y_px: float) -> Vector3:
-	var local := Vector3(side * k * LID_RING_HALF_WIDTH, (LID_CENTRE_PX - y_px) / LID_HALF_HEIGHT_PX * LID_RING_HALF_HEIGHT, 0.0)
+	var local := Vector3(side * k * LID_RING_HALF_WIDTH, LID_RING_CENTRE_Y + (LID_CENTRE_PX - y_px) / LID_HALF_HEIGHT_PX * LID_RING_HALF_HEIGHT, 0.0)
 	var head := _eyes.transform * eye.transform * local
 	return Vector3(head.x, head.y, _depth(head.x, head.y) + 0.012)
 

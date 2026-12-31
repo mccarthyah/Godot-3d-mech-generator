@@ -111,7 +111,7 @@ func _run() -> void:
 		character.set_params(p)
 		character._rebuild()
 		_check(lashes.visible and lashes.mesh.get_surface_count() == 1, "Lash style %s should build" % style)
-		_check(lashes.mesh.get_aabb().size.y < 0.1, "Lashes should stay small under the lid (%s)" % style)
+		_check(lashes.mesh.get_aabb().size.y < 0.2, "Lashes should stay within the eye height (%s)" % style)
 
 	# The eye look must sit on the eye rings, not on the cheek below them.
 	p.lower_lashes = "outer"
