@@ -310,6 +310,11 @@ const LID_HALF_WIDTH_PX := 80.0
 const LID_HALF_HEIGHT_PX := 41.0
 const LID_CENTRE_X_PX := 660.0
 const SHADOW_BASE := Color("7d4f86")
+# Mazat's atlas eyes are larger in proportion, so the same recipe needs deeper
+# shading and longer lashes to read on these procedural eyes.
+const SHADOW_DEPTH := 2.5
+const LASH_LENGTH := 2.5
+const LASH_THICKNESS := 2.0
 # Lid depth, wrap past the outer corner, edge feather and lower rim depth, in atlas pixels.
 const SHADOW_LOOKS := {
 	"wash": {"lid": 13.0, "wing": 35.0, "feather": 9.0, "lower": 8.0},
@@ -417,19 +422,19 @@ func _crease_top(k: float, look: Dictionary) -> float:
 	var u := (50.0 + LID_HALF_WIDTH_PX * k) / 131.0
 	var inner := smoothstep(-0.05, 0.39, u)
 	if k <= 0.425:
-		return top - look.lid * (0.4 + inner * 0.6)
+		return top - look.lid * SHADOW_DEPTH * (0.4 + inner * 0.6)
 	var tip_px: float = 530.0
 	var s := clampf((k - 0.425) / ((47.0 + look.wing) / LID_HALF_WIDTH_PX), 0.0, 1.0)
-	return (516.0 - look.lid) + (tip_px - 516.0 + look.lid) * pow(s, 1.55)
+	return (516.0 - look.lid * SHADOW_DEPTH) + (tip_px - 516.0 + look.lid * SHADOW_DEPTH) * pow(s, 1.55)
 
 
 func _crease_bottom(k: float, look: Dictionary) -> float:
 	var bottom := _lower_margin(k)
 	var u := (50.0 + LID_HALF_WIDTH_PX * k) / 131.0
 	if k < 0.55:
-		return bottom + look.lower * smoothstep(0.12, 0.62, u)
+		return bottom + look.lower * SHADOW_DEPTH * smoothstep(0.12, 0.62, u)
 	var s := clampf((k - 0.55) / ((37.0 + look.wing) / LID_HALF_WIDTH_PX), 0.0, 1.0)
-	return 591.0 + look.lower + (530.0 - 591.0 - look.lower) * pow(s, 1.23)
+	return 591.0 + look.lower * SHADOW_DEPTH + (530.0 - 591.0 - look.lower * SHADOW_DEPTH) * pow(s, 1.23)
 
 
 ## Adds a grid of (COLS+1) x (ROWS+1) vertices starting at base, as two triangles per cell.
@@ -450,11 +455,11 @@ func _lower_lash_mesh(p: CharacterParams) -> ArrayMesh:
 		for stroke in LASH_STROKES[p.lower_lashes]:
 			var root_k: float = (float(stroke[0]) - LID_CENTRE_X_PX) / LID_HALF_WIDTH_PX
 			var root_y: float = _lower_margin(root_k)
-			var tip_k: float = root_k + float(stroke[1]) / LID_HALF_WIDTH_PX
-			var tip_y: float = root_y + float(stroke[2])
-			var width: float = stroke[3]
+			var tip_k: float = root_k + float(stroke[1]) * LASH_LENGTH / LID_HALF_WIDTH_PX
+			var tip_y: float = root_y + float(stroke[2]) * LASH_LENGTH
+			var width: float = stroke[3] * LASH_THICKNESS
 			if p.lower_lashes == "dots":
-				_add_dot(surface, p, side, root_k, root_y + float(stroke[2]), width, ink)
+				_add_dot(surface, p, side, root_k, root_y + float(stroke[2]) * LASH_LENGTH, width, ink)
 				continue
 			# A tapered strip from the root to the tip, drawn in 4 segments.
 			const SEGMENTS := 4
