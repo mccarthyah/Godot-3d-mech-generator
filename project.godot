@@ -28,5 +28,6 @@ enabled=PackedStringArray("res://addons/character_forge/plugin.cfg")
 
 [rendering]
 
+avatar/skin_subsurface_scatter=true
 anti_aliasing/quality/msaa_3d=2
 environment/defaults/default_clear_color=Color(0.055, 0.063, 0.082, 1)

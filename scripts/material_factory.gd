@@ -2,15 +2,31 @@ class_name MaterialFactory
 extends RefCounted
 ## Central place for the few StandardMaterial3D looks used by the avatar.
 
+## Project setting that lets desktop builds use subsurface scattering on skin.
+const SKIN_SCATTER_SETTING := "rendering/avatar/skin_subsurface_scatter"
+
+## Subsurface scattering only exists in Forward+ and Mobile. The web build and
+## the Compatibility renderer fall back to a rim light, which both support.
+static func skin_scatter_enabled() -> bool:
+	if not bool(ProjectSettings.get_setting(SKIN_SCATTER_SETTING, true)):
+		return false
+	return RenderingServer.get_current_rendering_method() != "gl_compatibility"
+
 static func skin(color: Color) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
 	material.albedo_color = color
 	material.roughness = 0.55
 	material.metallic = 0.0
-	# Light scatters under skin, which softens the hard, plastic edge of flat albedo.
-	material.subsurf_scatter_enabled = true
-	material.subsurf_scatter_skin_mode = true
-	material.subsurf_scatter_strength = 0.35
+	if skin_scatter_enabled():
+		# Light scatters under skin, which softens the hard, plastic edge of flat albedo.
+		material.subsurf_scatter_enabled = true
+		material.subsurf_scatter_skin_mode = true
+		material.subsurf_scatter_strength = 0.35
+	else:
+		# A soft rim lifts the silhouette, so edges stop reading as a flat cut-out.
+		material.rim_enabled = true
+		material.rim = 0.3
+		material.rim_tint = 0.5
 	return material
 
 
