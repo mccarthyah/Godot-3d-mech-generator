@@ -130,6 +130,19 @@ func _run() -> void:
 	_check(squid_box.size.z > 0.6 and squid_box.size.y > 0.3, "Cephalopod proportions %s" % squid_box.size)
 	squid.free()
 
+	# The eel is a long thin body; the ray is wide and flat.
+	for plan_case in [[Sea.EEL, "eel"], [Sea.RAY, "ray"]]:
+		var shaped := Sea.new()
+		shaped.build({"plan": plan_case[0]})
+		var box := AABB()
+		for item: MeshInstance3D in shaped.find_children("*", "MeshInstance3D", true, false):
+			box = box.merge(item.transform * item.get_aabb())
+		if plan_case[1] == "eel":
+			_check(box.size.z > 1.0 and box.size.z > 2.5 * box.size.y, "Eel proportions %s" % box.size)
+		else:
+			_check(box.size.x > 1.6 and box.size.y < 0.4, "Ray proportions %s" % box.size)
+		shaped.free()
+
 	print("Sea creature checks: %d failures" % failures)
 	quit(failures)
 

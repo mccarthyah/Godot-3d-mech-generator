@@ -6,6 +6,8 @@ const Design = preload("res://scripts/sea/sea_design.gd")
 const ModelExport := preload("res://scripts/common/model_export.gd")
 ## Clip lengths in seconds. Idle and Swim loop; Strike plays once and returns to the base motion.
 const CLIPS := {"Idle": 3.2, "Swim": 1.6, "Strike": 0.9}
+## How far each kind of moving part swings, in radians, at full amplitude.
+const SWING := {"fin": 0.3, "claw": 0.15, "wing": 0.5, "wave": 0.12}
 const H := Tissue.HIDE
 const C := Tissue.SHELL
 const B := Tissue.BONE
@@ -19,6 +21,8 @@ const FISH := 0
 const JELLY := 1
 const CRUSTACEAN := 2
 const CEPHALOPOD := 3
+const EEL := 4
+const RAY := 5
 
 var skin: Tissue
 var v: Dictionary
@@ -44,6 +48,8 @@ func build(values: Dictionary, coarse := false) -> void:
 		JELLY: _jelly()
 		CRUSTACEAN: _crustacean()
 		CEPHALOPOD: _cephalopod()
+		EEL: _eel()
+		RAY: _ray()
 
 
 func rebuild(values: Dictionary) -> void:
@@ -106,6 +112,48 @@ func _cephalopod() -> void:
 			var t := 0.5 + 0.15 * j
 			var spot := root.lerp(tip, t) + bend * (4.0 * t * (1.0 - t))
 			_limb(skin.strand(self, spot, spot + Vector3(cos(angle) * 0.01, -0.005, 0.005), 0.012, L, Vector3.ZERO, 1.0, MUSCLE), root, Vector3.RIGHT, 1.0, i * 0.8, "arm")
+
+
+## A long, sinuous body that tapers to the tail. Each segment waves about the body axis.
+func _eel() -> void:
+	var s: float = v.stretch
+	var segments := 8
+	for i in segments:
+		var t0 := float(i) / segments
+		var t1 := float(i + 1) / segments
+		var a := _eel_point(t0, s)
+		var b := _eel_point(t1, s)
+		var part := skin.strand(self, a, b, lerpf(0.04, 0.14, t0), H, Vector3.ZERO, 1.0, MUSCLE)
+		_limb(part, Vector3.ZERO, Vector3.UP, 1.0, a.z * 4.0, "wave")
+	var ridge_a := _eel_point(0.1, s) + Vector3(0, 0.15, 0)
+	var ridge_b := _eel_point(0.9, s) + Vector3(0, 0.1, 0)
+	_limb(skin.strand(self, ridge_a, ridge_b, 0.05, C, Vector3.ZERO, 0.3, PLATE), Vector3.ZERO, Vector3.UP, 1.0, 0.0, "wave")
+	var head := _eel_point(1.0, s)
+	for sign_value: float in [-1.0, 1.0]:
+		skin.strand(self, head + Vector3(sign_value * 0.06, 0.05, 0.02), head + Vector3(sign_value * 0.07, 0.06, 0.03),
+			0.03, L, Vector3.ZERO, 1.0, MUSCLE)
+
+
+func _eel_point(t: float, s: float) -> Vector3:
+	return Vector3(0.08 * sin(t * TAU * 1.5), 0.0, lerpf(-0.7 * s, 0.6 * s, t))
+
+
+## A flat disc with long wings that flap about the body axis, and a whip tail.
+func _ray() -> void:
+	var s: float = v.stretch
+	skin.strand(self, Vector3(0, 0.0, -0.3 * s), Vector3(0, 0.02, 0.25 * s), 0.16, H, Vector3.ZERO, 1.0, TUBE, 3)
+	for sign_value: float in [-1.0, 1.0]:
+		for k in 4:
+			var t := float(k) / 3.0
+			var root := Vector3(sign_value * 0.12, 0.0, lerpf(0.25 * s, -0.25 * s, t))
+			var tip := Vector3(sign_value * 0.95, 0.0, lerpf(0.2, -0.2, t) * s)
+			var wing := skin.strand(self, root, tip, 0.07, H, Vector3(0, 0.05, 0), 1.0, MUSCLE)
+			# Mirrored amplitude so both wings lift together.
+			_limb(wing, Vector3.ZERO, Vector3.BACK, sign_value, 0.0, "wing")
+		skin.strand(self, Vector3(sign_value * 0.1, 0.1, 0.22 * s), Vector3(sign_value * 0.11, 0.11, 0.23 * s),
+			0.035, L, Vector3.ZERO, 1.0, MUSCLE)
+	_limb(skin.strand(self, Vector3(0, 0, -0.3 * s), Vector3(0, 0.0, -1.0 * s), 0.03, C, Vector3(0, 0.03, 0), 0.5, SPIKE),
+		Vector3.ZERO, Vector3.UP, 1.0, 0.0, "wave")
 
 
 func _crustacean() -> void:
@@ -215,7 +263,7 @@ func _pose_limbs(clip: String, seconds: float) -> void:
 		if clip == "Strike":
 			swing = limb.amp * 0.7 * lunge
 		else:
-			var size := 0.3 if limb.group == "fin" else (0.15 if limb.group == "claw" else 0.2)
+			var size: float = SWING.get(limb.group, 0.2)
 			var rate := 2.0 if clip == "Swim" else 1.0
 			swing = limb.amp * size * sin(rate * phase + limb.offset)
 		var basis := Basis(limb.axis, swing)
