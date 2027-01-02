@@ -1,0 +1,97 @@
+extends "res://scripts/common/generator_builder.gd"
+## Builds a sea creature from three body plans, using the shared tissue primitive.
+## The model is metres-scale, +Z facing. Animation comes in a later step.
+const Tissue = preload("res://scripts/alien/tissue.gd")
+const Design = preload("res://scripts/sea/sea_design.gd")
+const H := Tissue.HIDE
+const C := Tissue.SHELL
+const B := Tissue.BONE
+const L := Tissue.LIGHT
+const MUSCLE := Tissue.MUSCLE
+const PLATE := Tissue.PLATE
+const SPIKE := Tissue.SPIKE
+const TUBE := Tissue.TUBE
+
+const FISH := 0
+const JELLY := 1
+const CRUSTACEAN := 2
+
+var skin: Tissue
+var v: Dictionary
+
+
+func build(values: Dictionary, coarse := false) -> void:
+	for child in get_children():
+		remove_child(child)
+		child.queue_free()
+	v = Design.normalize(values)
+	var colours: Array = Design.STYLES[v.style]
+	skin = Tissue.new(colours)
+	skin.coarse = coarse
+	scale = Vector3.ONE * v.scale
+	match v.plan:
+		FISH: _fish()
+		JELLY: _jelly()
+		CRUSTACEAN: _crustacean()
+
+
+func rebuild(values: Dictionary) -> void:
+	build(values)
+
+
+func _fish() -> void:
+	var s: float = v.stretch
+	skin.strand(self, Vector3(0, 0, -0.42 * s), Vector3(0, 0, 0.42 * s), 0.2, H, Vector3.ZERO, 1.0, MUSCLE)
+	# A flat tail and a dorsal fin.
+	skin.strand(self, Vector3(0, 0, -0.4 * s), Vector3(0, 0, -0.72 * s), 0.16, C, Vector3.ZERO, 0.25, PLATE)
+	skin.strand(self, Vector3(0, 0.12, 0.1 * s), Vector3(0, 0.12, -0.3 * s), 0.1, B, Vector3(0, 0.12, 0), 0.1, PLATE)
+	for sign_value: float in [-1.0, 1.0]:
+		skin.strand(self, Vector3(sign_value * 0.18, -0.02, 0.15 * s), Vector3(sign_value * 0.38, -0.08, 0.05 * s),
+			0.05, B, Vector3.ZERO, 0.4, PLATE)
+		skin.strand(self, Vector3(sign_value * 0.12, 0.05, 0.3 * s), Vector3(sign_value * 0.13, 0.06, 0.31 * s),
+			0.03, L, Vector3.ZERO, 1.0, MUSCLE)
+	# Luminous spots along the flank, one per count.
+	var count: int = v["count"]
+	for i in count:
+		var t := float(i) / maxf(1.0, float(count - 1))
+		var z := lerpf(-0.3 * s, 0.3 * s, t)
+		skin.strand(self, Vector3(0.2, 0.02, z), Vector3(0.205, 0.02, z + 0.01), 0.022, L, Vector3.ZERO, 1.0, MUSCLE)
+
+
+func _jelly() -> void:
+	var s: float = v.stretch
+	skin.strand(self, Vector3(0, 0.3, 0), Vector3(0, 0.62, 0), 0.3, H, Vector3.ZERO, 1.0, TUBE, 4)
+	var count: int = v["count"]
+	for i in count:
+		var angle: float = TAU * i / float(count)
+		var root := Vector3(cos(angle) * 0.18, 0.28, sin(angle) * 0.18)
+		var drop: float = 0.55 * s * (0.8 + 0.4 * (i % 2))
+		var tip := root + Vector3(cos(angle) * 0.05, -drop, sin(angle) * 0.05)
+		skin.strand(self, root, tip, 0.03, L, Vector3(cos(angle) * 0.1, 0, sin(angle) * 0.1), 1.0, MUSCLE)
+
+
+func _crustacean() -> void:
+	var s: float = v.stretch
+	skin.strand(self, Vector3(0, 0.05, -0.1), Vector3(0, 0.05, 0.35 * s), 0.2, C, Vector3.ZERO, 0.75, PLATE, 5)
+	skin.strand(self, Vector3(0, 0.05, 0.35 * s), Vector3(0, 0.02, 0.6 * s), 0.05, C, Vector3.ZERO, 1.0, SPIKE)
+	# Segmented abdomen narrowing to a flat tail fan.
+	for i in 4:
+		var a := Vector3(0, 0.02, -0.1 * s - i * 0.12 * s)
+		var b := Vector3(0, 0.0, -0.1 * s - (i + 1) * 0.12 * s)
+		skin.strand(self, a, b, 0.17 - 0.02 * i, C, Vector3.ZERO, 0.9, PLATE)
+	skin.strand(self, Vector3(0, 0, -0.6 * s), Vector3(0, 0, -0.78 * s), 0.14, B, Vector3.ZERO, 0.3, PLATE)
+	for row in 3:
+		for sign_value: float in [-1.0, 1.0]:
+			var root := Vector3(sign_value * 0.14, -0.05, 0.1 - row * 0.12)
+			var knee := root + Vector3(sign_value * 0.18, -0.18, 0)
+			var foot := knee + Vector3(sign_value * 0.05, -0.12, 0)
+			skin.strand(self, root, knee, 0.03, B)
+			skin.strand(self, knee, foot, 0.022, B)
+	# Claws and eye stalks at the front.
+	for sign_value: float in [-1.0, 1.0]:
+		var wrist := Vector3(sign_value * 0.18, 0, 0.3 * s)
+		var hand := Vector3(sign_value * 0.3, 0.05, 0.6 * s)
+		skin.strand(self, wrist, hand, 0.05, C, Vector3.ZERO, 1.0, PLATE)
+		skin.strand(self, hand, hand + Vector3(sign_value * 0.04, 0.02, 0.1), 0.04, C, Vector3.ZERO, 0.6, SPIKE)
+		skin.strand(self, Vector3(sign_value * 0.08, 0.15, 0.3 * s), Vector3(sign_value * 0.1, 0.28, 0.35 * s),
+			0.03, L, Vector3.ZERO, 1.0, MUSCLE)
