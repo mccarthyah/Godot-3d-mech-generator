@@ -8,6 +8,7 @@ const Looks = preload("res://scripts/character_looks.gd")
 const Robot = preload("res://scripts/mech/mech.gd")
 const Beast = preload("res://scripts/creature/quadruped.gd")
 const Visitor = preload("res://scripts/alien/alien.gd")
+const Sea = preload("res://scripts/sea/sea_creature.gd")
 
 signal health_changed(current: float)
 signal defeated
@@ -46,10 +47,11 @@ func _ready() -> void:
 		"mech": model = Robot.new()
 		"creature": model = Beast.new()
 		"alien": model = Visitor.new()
+		"sea": model = Sea.new()
 	model.name = "Visual"
 	add_child(model)
 	match recipe.kind:
-		"mech","creature":
+		"mech","creature","sea":
 			model.rebuild(appearance)
 		"alien":
 			model.build(appearance)
@@ -95,6 +97,8 @@ static func resolve(spec: Dictionary) -> Dictionary:
 			result = animal.values
 		"alien":
 			result = Catalog.Alien.generate(number) if seeded else Catalog.Alien.preset(maxi(0,index))
+		"sea":
+			result = Catalog.Sea.generate(number) if seeded else Catalog.Sea.preset(maxi(0,index))
 	result.merge(props,true)
 	return result
 
@@ -107,6 +111,9 @@ static func actions(kind: String, design: Dictionary) -> Dictionary:
 		"alien":
 			aliases.move = "Travel"
 			aliases.attack = "Strike"
+		"sea":
+			aliases.move = "Swim"
+			aliases.attack = "Strike"
 		"creature":
 			aliases.move = {6:"Slither",7:"Swim"}.get(design.archetype,"Walk")
 	return aliases
@@ -118,6 +125,7 @@ func clips() -> Array:
 		"creature": return Catalog.Animal.clips_for(appearance.archetype)
 		"mech": return Robot.CLIPS.duplicate()
 		"alien": return Visitor.CLIPS.keys()
+		"sea": return Sea.CLIPS.keys()
 	return []
 
 
@@ -131,7 +139,7 @@ func play(action: String) -> bool:
 		return false
 	match recipe.kind:
 		"character": return model.play_animation(clip)
-		"mech","creature": model.play_motion(clip)
+		"mech","creature","sea": model.play_motion(clip)
 		"alien":
 			_clock = 0
 			_clip = clip

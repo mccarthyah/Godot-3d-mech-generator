@@ -2,6 +2,8 @@ extends SceneTree
 ## Sea creature generator: each plan builds, styles recolour, seeds repeat, and values clamp.
 const Sea = preload("res://scripts/sea/sea_creature.gd")
 const Design = preload("res://scripts/sea/sea_design.gd")
+const Forge = preload("res://addons/character_forge/api.gd")
+const Baker = preload("res://addons/character_forge/sprite_baker.gd")
 var failures := 0
 
 
@@ -73,6 +75,38 @@ func _run() -> void:
 		if scene:
 			scene.free()
 		creature.queue_free()
+
+	# Character forge: the sea kind validates, resolves by name and by preset.
+	_check(Forge.validate({"id":"Reef1","kind":"sea","preset":"Jellyfish"}) == "", "Sea preset should validate")
+	_check(Forge.validate({"id":"Reef2","kind":"sea","overrides":{"plan":"Crustacean","style":"Bioluminescent","count":7}}) == "", "Sea overrides should validate")
+	_check(Forge.validate({"id":"Reef3","kind":"sea","overrides":{"style":"Neon"}}) != "", "Unknown sea style should fail")
+	_check(Forge.validate({"id":"Reef4","kind":"sea","preset":"Kraken"}) != "", "Unknown sea preset should fail")
+	var named := Sea.new()
+	named.build(Forge.Actor.resolve({"id":"Reef2","kind":"sea","overrides":{"plan":"Crustacean","style":"Bioluminescent"}}))
+	_check(named.v.plan == Sea.CRUSTACEAN and named.v.style == "Bioluminescent", "Sea overrides should reach the builder")
+	named.free()
+
+	# Clips: every clip the forge exposes has a sprite plan and a length, and Strike plays once.
+	for clip in Sea.CLIPS:
+		_check(not Baker.plan_clip("sea", clip, 128, 12, 8).is_empty(), "Sprite plan for " + clip)
+		var timed := Sea.new()
+		_check(timed.export_duration(clip) == Sea.CLIPS[clip], "Duration for " + clip)
+		timed.free()
+	var posed := Sea.new()
+	posed.build({"plan": Sea.FISH})
+	posed.sample_export_pose("Idle", 0.0)
+	_check(posed.position == Vector3.ZERO, "Idle starts at rest")
+	posed.sample_export_pose("Strike", Sea.CLIPS.Strike * 0.5)
+	_check(posed.position.z > 0.2, "Strike lunges forward")
+	posed.free()
+
+	# Rig: the sea kind builds in the capture rig and samples without error.
+	var rig := Baker.Rig.new()
+	root.add_child(rig)
+	rig.build("sea", Forge.Actor.resolve({"id":"Rig","kind":"sea"}))
+	rig.sample("Swim", 0.3)
+	_check(rig.bounds().size.length() > 0.5, "Sea rig has bounds")
+	rig.free()
 
 	print("Sea creature checks: %d failures" % failures)
 	quit(failures)

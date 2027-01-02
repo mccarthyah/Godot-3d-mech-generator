@@ -6,10 +6,11 @@ const Gear = preload("res://scripts/wardrobe_catalog.gd")
 const Machine = preload("res://scripts/mech/mech_params.gd")
 const Animal = preload("res://scripts/creature/definition.gd")
 const Alien = preload("res://scripts/alien/design.gd")
-const KINDS := ["character", "mech", "creature", "alien"]
+const Sea = preload("res://scripts/sea/sea_design.gd")
+const KINDS := ["character", "mech", "creature", "alien", "sea"]
 const ROLES := ["player", "ally", "npc", "enemy"]
 const FIELDS := ["id","kind","role","seed","preset","overrides","health","speed","radius","height","form"]
-const CAPSULES := {"character":[0.31,1.78], "mech":[0.46,1.85], "creature":[0.38,1.1], "alien":[0.42,1.8]}
+const CAPSULES := {"character":[0.31,1.78], "mech":[0.46,1.85], "creature":[0.38,1.1], "alien":[0.42,1.8], "sea":[0.45,0.9]}
 
 
 static func presets(kind: String) -> Array:
@@ -21,6 +22,7 @@ static func presets(kind: String) -> Array:
 			return names
 		"creature": return Animal.PRESET_NAMES.duplicate()
 		"alien": return Alien.PRESETS.keys()
+		"sea": return Sea.PLANS.duplicate()
 		"mech":
 			var names := []
 			for item in Machine.PRESETS:
@@ -66,6 +68,9 @@ static func options(kind: String) -> Dictionary:
 		"alien":
 			choices = {"form":Alien.FORMS,"head":Alien.HEADS,"crest":Alien.CRESTS,"pairs":[0,1,2,3]}
 			ranges = Alien.LIMITS.duplicate(true)
+		"sea":
+			choices = {"plan":Sea.PLANS, "style":Sea.STYLES.keys()}
+			ranges = Sea.LIMITS.duplicate(true)
 	var info := {"presets":presets(kind),"choices":choices,"ranges":ranges,"hex_colors":colors}
 	if kind == "character":
 		info.enemy_defaults = {}
@@ -183,7 +188,7 @@ static func overrides(spec: Dictionary) -> Dictionary:
 	for key in props:
 		if key in info.choices:
 			var index := _choice(props[key],info.choices[key])
-			props[key] = info.choices[key][index] if spec.kind == "character" else index
+			props[key] = info.choices[key][index] if spec.kind in ["character","sea"] else index
 		elif key in info.hex_colors and spec.kind != "character":
 			props[key] = Color(props[key])
 		elif key == "attachments":

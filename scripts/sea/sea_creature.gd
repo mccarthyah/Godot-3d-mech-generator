@@ -4,6 +4,8 @@ extends "res://scripts/common/generator_builder.gd"
 const Tissue = preload("res://scripts/alien/tissue.gd")
 const Design = preload("res://scripts/sea/sea_design.gd")
 const ModelExport := preload("res://scripts/common/model_export.gd")
+## Clip lengths in seconds. Idle and Swim loop; Strike plays once and returns to the base motion.
+const CLIPS := {"Idle": 3.2, "Swim": 1.6, "Strike": 0.9}
 const H := Tissue.HIDE
 const C := Tissue.SHELL
 const B := Tissue.BONE
@@ -19,6 +21,9 @@ const CRUSTACEAN := 2
 
 var skin: Tissue
 var v: Dictionary
+var _clip := ""
+var _base := "Idle"
+var _clock := 0.0
 
 
 func build(values: Dictionary, coarse := false) -> void:
@@ -110,3 +115,54 @@ func export_glb(path: String) -> Error:
 	var err := ModelExport.write_glb(copy, path, [], 24)
 	holder.queue_free()
 	return err
+
+
+func export_duration(clip: String) -> float:
+	return CLIPS.get(clip, 0.0)
+
+
+## Poses the whole body at [param seconds]. Idle bobs and sways, Swim pulses
+## forward, and Strike lunges once. Limbs are not posed separately yet.
+func sample_export_pose(clip: String, seconds: float) -> void:
+	if not CLIPS.has(clip):
+		return
+	var length: float = CLIPS[clip]
+	var phase := TAU * seconds / length
+	match clip:
+		"Idle":
+			position = Vector3(0, 0.02 * sin(phase), 0)
+			rotation = Vector3(0, 0, 0.03 * sin(phase))
+		"Swim":
+			position = Vector3(0, 0.04 * sin(2.0 * phase), 0)
+			rotation = Vector3(0.06 * sin(phase), 0, 0)
+		"Strike":
+			var lunge := sin(clampf(seconds / length, 0.0, 1.0) * PI)
+			position = Vector3(0, 0, 0.25 * lunge)
+			rotation = Vector3(-0.2 * lunge, 0, 0)
+
+
+## Starts [param clip] for live playback. Loops keep running until another clip starts.
+func play_motion(clip: String) -> void:
+	if not CLIPS.has(clip):
+		return
+	_clip = clip
+	if clip != "Strike":
+		_base = clip
+	_clock = 0.0
+	set_process(true)
+	sample_export_pose(clip, 0.0)
+
+
+func _process(delta: float) -> void:
+	if _clip.is_empty():
+		return
+	_clock += delta
+	var length: float = CLIPS[_clip]
+	if _clock >= length:
+		if _clip == "Strike":
+			_clip = _base
+			_clock = fmod(_clock, length)
+			returned_to_base.emit("Strike")
+		else:
+			_clock = fmod(_clock, length)
+	sample_export_pose(_clip, _clock)

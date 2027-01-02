@@ -34,6 +34,9 @@ static func plan_clip(kind: String, clip: String, pixels: int, fps: int, directi
 		"alien":
 			lengths = Actor.Visitor.CLIPS
 			loop = clip != "Strike"
+		"sea":
+			lengths = Actor.Sea.CLIPS
+			loop = clip != "Strike"
 		"mech":
 			lengths = Actor.Robot.CLIP_LENGTHS
 			loop = clip in Actor.Robot.LOOP_CLIPS

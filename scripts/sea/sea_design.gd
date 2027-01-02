@@ -17,6 +17,8 @@ const DEFAULT := {"plan": 0, "style": "Stylised", "scale": 1.0, "stretch": 1.0, 
 static func normalize(values: Dictionary) -> Dictionary:
 	var out := DEFAULT.duplicate(true)
 	out.merge(values, true)
+	if out.plan is String:
+		out.plan = maxi(0, PLANS.find(out.plan))
 	out.plan = clampi(int(out.plan), 0, PLANS.size() - 1)
 	if not STYLES.has(out.style):
 		out.style = DEFAULT.style
@@ -24,6 +26,13 @@ static func normalize(values: Dictionary) -> Dictionary:
 		out[key] = clampf(float(out[key]), LIMITS[key][0], LIMITS[key][1])
 	out["count"] = clampi(int(out["count"]), LIMITS.count[0], LIMITS.count[1])
 	out.seed = int(out.seed)
+	return out
+
+
+## The named plan with default colours and proportions.
+static func preset(index: int) -> Dictionary:
+	var out := DEFAULT.duplicate(true)
+	out.plan = clampi(index, 0, PLANS.size() - 1)
 	return out
 
 

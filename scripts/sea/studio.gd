@@ -306,6 +306,7 @@ func _build_ui() -> void:
 
 	StudioKit.label(page, "FILES").add_theme_color_override("font_color", ACCENT)
 	_button(page, "Export GLB", _choose_path)
+	_button(page, "Export 2D sprites…", _sprites)
 	message.add_theme_font_size_override("font_size", StudioKit.FONT_SIZE)
 	message.autowrap_mode = TextServer.AUTOWRAP_WORD
 	page.add_child(message)
@@ -323,6 +324,19 @@ func _choose_path() -> void:
 		_export(path))
 	dialog.canceled.connect(dialog.queue_free)
 	dialog.popup_centered_ratio(0.7)
+
+
+func _sprites() -> void:
+	var dialog := preload("res://scripts/sprite_dialog.gd").new()
+	dialog.kind = "sea"
+	dialog.values = values.duplicate(true)
+	dialog.sets = {"All animations":Sea.CLIPS.keys(), "Idle only":["Idle"], "Swim only":["Swim"], "Strike only":["Strike"]}
+	dialog.visible = false
+	add_child(dialog)
+	dialog.visibility_changed.connect(func() -> void:
+		if not dialog.visible:
+			dialog.queue_free())
+	dialog.popup_centered()
 
 
 func _export(path: String) -> void:

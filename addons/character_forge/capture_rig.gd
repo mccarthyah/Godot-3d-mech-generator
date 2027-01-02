@@ -28,6 +28,7 @@ func build(family: String, values: Dictionary) -> void:
 		"mech": model = Actor.Robot.new()
 		"creature": model = Actor.Beast.new()
 		"alien": model = Actor.Visitor.new()
+		"sea": model = Actor.Sea.new()
 	add_child(model)
 	model.set_process(false)
 	match kind:
@@ -42,6 +43,9 @@ func build(family: String, values: Dictionary) -> void:
 			upper_root = model.trunk
 			socket = model.head
 			socket_name = "cranium"
+		"sea":
+			model.build(values)
+			socket_name = "body"
 		"creature":
 			model.rebuild(values)
 			socket = model.head_joint
