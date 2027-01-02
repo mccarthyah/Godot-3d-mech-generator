@@ -9,6 +9,7 @@ const CLIPS := {"Idle": 3.2, "Swim": 1.6, "Strike": 0.9}
 ## How far each kind of moving part swings, in radians, at full amplitude.
 const SWING := {"fin": 0.3, "claw": 0.15, "wing": 0.5, "wave": 0.12}
 const H := Tissue.HIDE
+const D := Tissue.DARK
 const C := Tissue.SHELL
 const B := Tissue.BONE
 const L := Tissue.LIGHT
@@ -50,6 +51,7 @@ func build(values: Dictionary, coarse := false) -> void:
 		CEPHALOPOD: _cephalopod()
 		EEL: _eel()
 		RAY: _ray()
+	_details()
 
 
 func rebuild(values: Dictionary) -> void:
@@ -150,8 +152,7 @@ func _ray() -> void:
 			var wing := skin.strand(self, root, tip, 0.07, H, Vector3(0, 0.05, 0), 1.0, MUSCLE)
 			# Mirrored amplitude so both wings lift together.
 			_limb(wing, Vector3.ZERO, Vector3.BACK, sign_value, 0.0, "wing")
-		skin.strand(self, Vector3(sign_value * 0.1, 0.1, 0.22 * s), Vector3(sign_value * 0.11, 0.11, 0.23 * s),
-			0.035, L, Vector3.ZERO, 1.0, MUSCLE)
+		_eye(Vector3(sign_value * 0.1, 0.11, 0.22 * s), 0.035, sign_value)
 	_limb(skin.strand(self, Vector3(0, 0, -0.3 * s), Vector3(0, 0.0, -1.0 * s), 0.03, C, Vector3(0, 0.03, 0), 0.5, SPIKE),
 		Vector3.ZERO, Vector3.UP, 1.0, 0.0, "wave")
 
@@ -269,3 +270,57 @@ func _pose_limbs(clip: String, seconds: float) -> void:
 		var basis := Basis(limb.axis, swing)
 		var part: MeshInstance3D = limb.part
 		part.transform = Transform3D(basis, limb.pivot - basis * limb.pivot)
+
+
+## A dark pupil with a light glint, set on the surface at [param at].
+func _eye(at: Vector3, radius: float, side: float) -> void:
+	skin.strand(self, at, at + Vector3(side * 0.01, 0, 0.03), radius, D, Vector3.ZERO, 1.0, MUSCLE)
+	skin.strand(self, at + Vector3(side * 0.02, radius * 0.5, 0.05), at + Vector3(side * 0.02, radius * 0.5, 0.055),
+		radius * 0.25, L, Vector3.ZERO, 1.0, MUSCLE)
+
+
+## Head and surface detail for each plan: eyes, mouths, gills and feelers.
+func _details() -> void:
+	var s: float = v.stretch
+	match v.plan:
+		FISH:
+			for side: float in [-1.0, 1.0]:
+				_eye(Vector3(side * 0.19, 0.05, 0.3 * s), 0.05, side)
+				# Gill cover with ridges, and a jaw with small teeth.
+				skin.strand(self, Vector3(side * 0.2, 0.07, 0.3 * s), Vector3(side * 0.21, -0.05, 0.2 * s),
+					0.06, C, Vector3(side * 0.05, 0, 0), 0.4, PLATE, 3)
+			skin.strand(self, Vector3(0, -0.1, 0.38 * s), Vector3(0, -0.08, 0.5 * s), 0.05, B, Vector3.ZERO, 0.6, PLATE)
+			for k in 3:
+				var tooth := Vector3(0, -0.1, (0.4 + 0.04 * k) * s)
+				skin.strand(self, tooth, tooth + Vector3(0, -0.03, 0.01), 0.012, B, Vector3.ZERO, 1.0, SPIKE)
+		EEL:
+			var head := _eel_point(1.0, s)
+			for side: float in [-1.0, 1.0]:
+				_eye(head + Vector3(side * 0.09, 0.05, -0.04 * s), 0.03, side)
+			for k in 4:
+				var tooth := head + Vector3(0, -0.04, 0.02 + 0.03 * k)
+				skin.strand(self, tooth, tooth + Vector3(0, -0.02, 0.01), 0.01, B, Vector3.ZERO, 1.0, SPIKE)
+		CRUSTACEAN:
+			for side: float in [-1.0, 1.0]:
+				_eye(Vector3(side * 0.1, 0.29, 0.36 * s), 0.035, side)
+				# Long feelers from the front of the head.
+				skin.strand(self, Vector3(side * 0.07, 0.1, 0.55 * s), Vector3(side * 0.12, 0.05, 0.95 * s),
+					0.012, L, Vector3(side * 0.05, 0.05, 0), 1.0, MUSCLE)
+		CEPHALOPOD:
+			# A parrot-like beak where the arms meet.
+			for side: float in [-1.0, 1.0]:
+				skin.strand(self, Vector3(side * 0.03, -0.12, 0.2 * s), Vector3(0, -0.18, 0.27 * s), 0.02, B, Vector3.ZERO, 1.0, SPIKE)
+		JELLY:
+			# A frilled bell margin.
+			var count: int = v["count"]
+			for i in 16:
+				var angle: float = TAU * i / 16.0
+				var p := Vector3(cos(angle) * 0.3, 0.3, sin(angle) * 0.3)
+				skin.strand(self, p, p + Vector3(cos(angle) * 0.02, -0.03, sin(angle) * 0.02), 0.02, L, Vector3.ZERO, 1.0, MUSCLE)
+		RAY:
+			# Gill slits and a mouth on the underside.
+			for side: float in [-1.0, 1.0]:
+				for k in 3:
+					var slit := Vector3(side * 0.3, -0.02, (0.0 + k * 0.06) * s)
+					skin.strand(self, slit, slit + Vector3(side * 0.03, 0, 0.01), 0.012, D, Vector3.ZERO, 1.0, MUSCLE)
+			skin.strand(self, Vector3(0, -0.02, 0.2 * s), Vector3(0, -0.02, 0.26 * s), 0.03, D, Vector3.ZERO, 1.0, MUSCLE)

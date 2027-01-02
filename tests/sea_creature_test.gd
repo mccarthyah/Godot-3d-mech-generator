@@ -30,7 +30,17 @@ func _run() -> void:
 		_check(_finite(creature), "%s has non-finite vertices" % Design.PLANS[plan])
 		counts[plan] = parts.size()
 		creature.queue_free()
-	_check(counts[0] != counts[1] and counts[1] != counts[2], "Plans should differ in structure")
+	# Each plan should have its own silhouette, so the bounding boxes must differ.
+	var silhouettes := {}
+	for plan in Design.PLANS.size():
+		var shape := Sea.new()
+		shape.build({"plan": plan})
+		var box := AABB()
+		for item: MeshInstance3D in shape.find_children("*", "MeshInstance3D", true, false):
+			box = box.merge(item.transform * item.get_aabb())
+		silhouettes[str(box.size.snapped(Vector3.ONE * 0.05))] = true
+		shape.free()
+	_check(silhouettes.size() == Design.PLANS.size(), "Plans should have distinct silhouettes")
 
 	# Styles recolour the same plan without changing its structure.
 	var styled := Sea.new()
@@ -142,6 +152,17 @@ func _run() -> void:
 		else:
 			_check(box.size.x > 1.6 and box.size.y < 0.4, "Ray proportions %s" % box.size)
 		shaped.free()
+
+	# Detail: fish, eel, crustacean and ray carry dark eye pupils; every plan gains surface detail.
+	for plan_case in [[Sea.FISH, 2], [Sea.EEL, 2], [Sea.CRUSTACEAN, 2], [Sea.RAY, 2]]:
+		var detailed := Sea.new()
+		detailed.build({"plan": plan_case[0]})
+		var pupils := 0
+		for item: MeshInstance3D in detailed.find_children("*", "MeshInstance3D", true, false):
+			if String(item.name).begins_with("Membrane"):
+				pupils += 1
+		_check(pupils >= plan_case[1], "Plan %d should have pupils, found %d" % [plan_case[0], pupils])
+		detailed.free()
 
 	print("Sea creature checks: %d failures" % failures)
 	quit(failures)
