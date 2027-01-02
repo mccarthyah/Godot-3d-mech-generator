@@ -99,6 +99,19 @@ func _run() -> void:
 	posed.sample_export_pose("Strike", Sea.CLIPS.Strike * 0.5)
 	_check(posed.position.z > 0.2, "Strike lunges forward")
 	posed.free()
+	var swimmer := Sea.new()
+	root.add_child(swimmer)
+	swimmer.build({"plan": Sea.JELLY})
+	swimmer.sample_export_pose("Swim", 0.3)
+	var moved := false
+	for limb in swimmer._limbs:
+		if not (limb.part as MeshInstance3D).transform.is_equal_approx(Transform3D.IDENTITY):
+			moved = true
+	_check(moved, "Jellyfish tentacles should move in Swim")
+	# Posing the live model must not change the GLB, which builds its own rest copy.
+	var rest_path := "user://sea_rest.glb"
+	_check(swimmer.export_glb(rest_path) == OK, "Posed creature should still export")
+	swimmer.free()
 
 	# Rig: the sea kind builds in the capture rig and samples without error.
 	var rig := Baker.Rig.new()

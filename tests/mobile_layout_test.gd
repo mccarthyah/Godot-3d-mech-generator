@@ -66,7 +66,9 @@ func _check_pinch(studio: Node, scene: String) -> void:
 	_move(1, a + Vector2(100, 0))
 	_check(is_equal_approx(view.distance, start), "Pinch in did not zoom out " + scene)
 	_move(1, a + Vector2(2, 0))
-	_check(view.distance > start and view.distance <= 10.0, "Zoom limit in " + scene)
+	# The sea studio zooms out further than the others, so its far limit is 25.
+	var far_limit := 25.0 if scene == "res://scenes/sea_studio.tscn" else 10.0
+	_check(view.distance > start and view.distance <= far_limit, "Zoom limit in " + scene)
 	_check(Vector2(view.yaw, view.pitch) == angles, "Pinch turned the view in " + scene)
 	_touch(0, a, false)
 	_check(pinch.busy, "The remaining finger can orbit in " + scene)

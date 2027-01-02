@@ -16,6 +16,8 @@ var pinch := Pinch.new()
 var yaw := 0.6
 var pitch := 0.2
 var distance := 5.0
+## Closest and farthest camera distances. The far end lets the whole aquarium-sized model fit.
+const ZOOM_RANGE := Vector2(1.0, 25.0)
 var dragging := false
 var bounds := AABB()
 var panel := PanelContainer.new()
@@ -145,7 +147,7 @@ func _frame() -> void:
 
 
 func _zoom(factor: float) -> void:
-	distance = clampf(distance / factor, 1.0, 10.0)
+	distance = clampf(distance / factor, ZOOM_RANGE.x, ZOOM_RANGE.y)
 	_frame()
 
 

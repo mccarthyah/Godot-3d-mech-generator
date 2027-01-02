@@ -25,6 +25,8 @@ var v: Dictionary
 var _clip := ""
 var _base := "Idle"
 var _clock := 0.0
+## Moving parts: each entry swings its mesh about a pivot during poses.
+var _limbs: Array = []
 
 
 func build(values: Dictionary, coarse := false) -> void:
@@ -32,6 +34,7 @@ func build(values: Dictionary, coarse := false) -> void:
 		remove_child(child)
 		child.queue_free()
 	v = Design.normalize(values)
+	_limbs.clear()
 	var colours: Array = Design.STYLES[v.style]
 	skin = Tissue.new(colours)
 	skin.coarse = coarse
@@ -54,8 +57,8 @@ func _fish() -> void:
 	skin.strand(self, Vector3(0, 0, -0.4 * s), Vector3(0, 0, -0.72 * s), 0.16, C, Vector3.ZERO, 0.25, PLATE)
 	skin.strand(self, Vector3(0, 0.12, 0.1 * s), Vector3(0, 0.12, -0.3 * s), 0.1, B, Vector3(0, 0.12, 0), 0.1, PLATE)
 	for sign_value: float in [-1.0, 1.0]:
-		skin.strand(self, Vector3(sign_value * 0.18, -0.02, 0.15 * s), Vector3(sign_value * 0.38, -0.08, 0.05 * s),
-			0.05, B, Vector3.ZERO, 0.4, PLATE)
+		_limb(skin.strand(self, Vector3(sign_value * 0.18, -0.02, 0.15 * s), Vector3(sign_value * 0.38, -0.08, 0.05 * s),
+			0.05, B, Vector3.ZERO, 0.4, PLATE), Vector3(sign_value * 0.18, -0.02, 0.15 * s), Vector3(0, 0, 1), sign_value, 0.0, "fin")
 		skin.strand(self, Vector3(sign_value * 0.12, 0.05, 0.3 * s), Vector3(sign_value * 0.13, 0.06, 0.31 * s),
 			0.03, L, Vector3.ZERO, 1.0, MUSCLE)
 	# Luminous spots along the flank, one per count.
@@ -75,7 +78,7 @@ func _jelly() -> void:
 		var root := Vector3(cos(angle) * 0.18, 0.28, sin(angle) * 0.18)
 		var drop: float = 0.55 * s * (0.8 + 0.4 * (i % 2))
 		var tip := root + Vector3(cos(angle) * 0.05, -drop, sin(angle) * 0.05)
-		skin.strand(self, root, tip, 0.03, L, Vector3(cos(angle) * 0.1, 0, sin(angle) * 0.1), 1.0, MUSCLE)
+		_limb(skin.strand(self, root, tip, 0.03, L, Vector3(cos(angle) * 0.1, 0, sin(angle) * 0.1), 1.0, MUSCLE), root, Vector3(-sin(angle), 0, cos(angle)), 1.0, angle, "tentacle")
 
 
 ## A torpedo mantle with side fins and eyes, and one arm per count, trailing behind.
@@ -98,11 +101,11 @@ func _cephalopod() -> void:
 		var reach: float = (0.8 + 0.4 * (i % 2)) * s
 		var tip := root + Vector3(cos(angle) * 0.18 * reach, -0.28 * reach, -0.62 * reach)
 		var bend := Vector3(cos(angle) * 0.12, -0.04, 0)
-		skin.strand(self, root, tip, 0.035, C, bend, 0.8, MUSCLE)
+		_limb(skin.strand(self, root, tip, 0.035, C, bend, 0.8, MUSCLE), root, Vector3.RIGHT, 1.0, i * 0.8, "arm")
 		for j in 3:
 			var t := 0.5 + 0.15 * j
 			var spot := root.lerp(tip, t) + bend * (4.0 * t * (1.0 - t))
-			skin.strand(self, spot, spot + Vector3(cos(angle) * 0.01, -0.005, 0.005), 0.012, L, Vector3.ZERO, 1.0, MUSCLE)
+			_limb(skin.strand(self, spot, spot + Vector3(cos(angle) * 0.01, -0.005, 0.005), 0.012, L, Vector3.ZERO, 1.0, MUSCLE), root, Vector3.RIGHT, 1.0, i * 0.8, "arm")
 
 
 func _crustacean() -> void:
@@ -126,7 +129,7 @@ func _crustacean() -> void:
 	for sign_value: float in [-1.0, 1.0]:
 		var wrist := Vector3(sign_value * 0.18, 0, 0.3 * s)
 		var hand := Vector3(sign_value * 0.3, 0.05, 0.6 * s)
-		skin.strand(self, wrist, hand, 0.05, C, Vector3.ZERO, 1.0, PLATE)
+		_limb(skin.strand(self, wrist, hand, 0.05, C, Vector3.ZERO, 1.0, PLATE), wrist, Vector3.UP, sign_value, 0.0, "claw")
 		skin.strand(self, hand, hand + Vector3(sign_value * 0.04, 0.02, 0.1), 0.04, C, Vector3.ZERO, 0.6, SPIKE)
 		skin.strand(self, Vector3(sign_value * 0.08, 0.15, 0.3 * s), Vector3(sign_value * 0.1, 0.28, 0.35 * s),
 			0.03, L, Vector3.ZERO, 1.0, MUSCLE)
@@ -157,6 +160,7 @@ func sample_export_pose(clip: String, seconds: float) -> void:
 		return
 	var length: float = CLIPS[clip]
 	var phase := TAU * seconds / length
+	_pose_limbs(clip, seconds)
 	match clip:
 		"Idle":
 			position = Vector3(0, 0.02 * sin(phase), 0)
@@ -195,3 +199,25 @@ func _process(delta: float) -> void:
 		else:
 			_clock = fmod(_clock, length)
 	sample_export_pose(_clip, _clock)
+
+
+## Registers a mesh that swings about [param pivot] when posed. [param offset] staggers neighbours.
+func _limb(part: MeshInstance3D, pivot: Vector3, axis: Vector3, amp: float, offset: float, group: String) -> void:
+	_limbs.append({"part": part, "pivot": pivot, "axis": axis.normalized(), "amp": amp, "offset": offset, "group": group})
+
+
+func _pose_limbs(clip: String, seconds: float) -> void:
+	var length: float = CLIPS[clip]
+	var lunge := sin(clampf(seconds / length, 0.0, 1.0) * PI)
+	var phase := TAU * seconds / length
+	for limb in _limbs:
+		var swing: float
+		if clip == "Strike":
+			swing = limb.amp * 0.7 * lunge
+		else:
+			var size := 0.3 if limb.group == "fin" else (0.15 if limb.group == "claw" else 0.2)
+			var rate := 2.0 if clip == "Swim" else 1.0
+			swing = limb.amp * size * sin(rate * phase + limb.offset)
+		var basis := Basis(limb.axis, swing)
+		var part: MeshInstance3D = limb.part
+		part.transform = Transform3D(basis, limb.pivot - basis * limb.pivot)

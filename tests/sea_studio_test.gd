@@ -36,6 +36,10 @@ func _run() -> void:
 	studio._undo(true)
 	_check(studio.values.style == "Bioluminescent", "Redo should reapply the style")
 
+	studio._zoom(0.01)
+	_check(is_equal_approx(studio.distance, studio.ZOOM_RANGE.y), "Zooming out should reach the far limit")
+	studio._zoom(100.0)
+	_check(is_equal_approx(studio.distance, studio.ZOOM_RANGE.x), "Zooming in should reach the near limit")
 	studio._randomize()
 	_check(studio.values.seed >= 0, "Randomize should record a seed")
 	studio.seed_input.text = "7"
