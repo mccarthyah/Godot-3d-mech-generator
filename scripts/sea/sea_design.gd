@@ -2,7 +2,7 @@ extends RefCounted
 ## Flat, JSON-safe state for the sea creature generator.
 ## Colours are named styles, so saved presets stay readable.
 
-const PLANS := ["Fish", "Jellyfish", "Crustacean"]
+const PLANS := ["Fish", "Jellyfish", "Crustacean", "Cephalopod"]
 const STYLES := {
 	"Stylised": ["1e6f8f", "3fc1c9", "f7e7b4", "ff6fb5"],
 	"Bioluminescent": ["0b1a2a", "1b3b5c", "2e5d7e", "5ffbf1"],

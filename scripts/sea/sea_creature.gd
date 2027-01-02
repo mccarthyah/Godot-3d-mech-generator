@@ -18,6 +18,7 @@ const TUBE := Tissue.TUBE
 const FISH := 0
 const JELLY := 1
 const CRUSTACEAN := 2
+const CEPHALOPOD := 3
 
 var skin: Tissue
 var v: Dictionary
@@ -39,6 +40,7 @@ func build(values: Dictionary, coarse := false) -> void:
 		FISH: _fish()
 		JELLY: _jelly()
 		CRUSTACEAN: _crustacean()
+		CEPHALOPOD: _cephalopod()
 
 
 func rebuild(values: Dictionary) -> void:
@@ -74,6 +76,33 @@ func _jelly() -> void:
 		var drop: float = 0.55 * s * (0.8 + 0.4 * (i % 2))
 		var tip := root + Vector3(cos(angle) * 0.05, -drop, sin(angle) * 0.05)
 		skin.strand(self, root, tip, 0.03, L, Vector3(cos(angle) * 0.1, 0, sin(angle) * 0.1), 1.0, MUSCLE)
+
+
+## A torpedo mantle with side fins and eyes, and one arm per count, trailing behind.
+func _cephalopod() -> void:
+	var s: float = v.stretch
+	skin.strand(self, Vector3(0, 0.02, -0.3 * s), Vector3(0, 0.02, 0.2 * s), 0.25, H, Vector3.ZERO, 1.0, TUBE, 4)
+	# Triangular side fins at the rear of the mantle.
+	for sign_value: float in [-1.0, 1.0]:
+		skin.strand(self, Vector3(sign_value * 0.16, 0.0, -0.25 * s), Vector3(sign_value * 0.36, -0.02, -0.5 * s),
+			0.06, C, Vector3.ZERO, 0.4, PLATE)
+		skin.strand(self, Vector3(sign_value * 0.2, 0.1, 0.06 * s), Vector3(sign_value * 0.21, 0.11, 0.07 * s),
+			0.065, L, Vector3.ZERO, 1.0, MUSCLE)
+	# The funnel under the head.
+	skin.strand(self, Vector3(0, -0.16, 0.18 * s), Vector3(0, -0.26, 0.3 * s), 0.05, B, Vector3.ZERO, 1.0, PLATE)
+	# Arms alternate in length and curl back from the head. Suckers sit on the outer half.
+	var count: int = v["count"]
+	for i in count:
+		var angle: float = TAU * i / float(count)
+		var root := Vector3(cos(angle) * 0.1, -0.1, 0.05 * s + sin(angle) * 0.05)
+		var reach: float = (0.8 + 0.4 * (i % 2)) * s
+		var tip := root + Vector3(cos(angle) * 0.18 * reach, -0.28 * reach, -0.62 * reach)
+		var bend := Vector3(cos(angle) * 0.12, -0.04, 0)
+		skin.strand(self, root, tip, 0.035, C, bend, 0.8, MUSCLE)
+		for j in 3:
+			var t := 0.5 + 0.15 * j
+			var spot := root.lerp(tip, t) + bend * (4.0 * t * (1.0 - t))
+			skin.strand(self, spot, spot + Vector3(cos(angle) * 0.01, -0.005, 0.005), 0.012, L, Vector3.ZERO, 1.0, MUSCLE)
 
 
 func _crustacean() -> void:

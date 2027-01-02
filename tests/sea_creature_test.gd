@@ -108,6 +108,15 @@ func _run() -> void:
 	_check(rig.bounds().size.length() > 0.5, "Sea rig has bounds")
 	rig.free()
 
+	# The cephalopod is a long mantle with arms hanging below it: long, and taller than a fish's body.
+	var squid := Sea.new()
+	squid.build({"plan": Sea.CEPHALOPOD, "count": 8})
+	var squid_box := AABB()
+	for item: MeshInstance3D in squid.find_children("*", "MeshInstance3D", true, false):
+		squid_box = squid_box.merge(item.transform * item.get_aabb())
+	_check(squid_box.size.z > 0.6 and squid_box.size.y > 0.3, "Cephalopod proportions %s" % squid_box.size)
+	squid.free()
+
 	print("Sea creature checks: %d failures" % failures)
 	quit(failures)
 
