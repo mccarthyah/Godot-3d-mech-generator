@@ -55,6 +55,25 @@ func _run() -> void:
 	_check(bad["count"] == Design.LIMITS.count[1], "Count should clamp to its maximum")
 
 	styled.queue_free()
+	# Export writes a GLB that reads back with every part.
+	for plan in Design.PLANS.size():
+		var values := Design.DEFAULT.duplicate(true)
+		values.plan = plan
+		var creature := Sea.new()
+		root.add_child(creature)
+		creature.rebuild(values)
+		var path := "user://sea_export_%d.glb" % plan
+		_check(creature.export_glb(path) == OK, "%s should export to GLB" % Design.PLANS[plan])
+		var state := GLTFState.new()
+		var doc := GLTFDocument.new()
+		_check(doc.append_from_file(path, state) == OK, "%s GLB should re-import" % Design.PLANS[plan])
+		var scene := doc.generate_scene(state)
+		_check(scene != null and scene.find_children("*", "MeshInstance3D", true, false).size() >= 3,
+			"%s GLB should keep its meshes" % Design.PLANS[plan])
+		if scene:
+			scene.free()
+		creature.queue_free()
+
 	print("Sea creature checks: %d failures" % failures)
 	quit(failures)
 

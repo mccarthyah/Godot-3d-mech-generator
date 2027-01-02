@@ -3,6 +3,7 @@ extends "res://scripts/common/generator_builder.gd"
 ## The model is metres-scale, +Z facing. Animation comes in a later step.
 const Tissue = preload("res://scripts/alien/tissue.gd")
 const Design = preload("res://scripts/sea/sea_design.gd")
+const ModelExport := preload("res://scripts/common/model_export.gd")
 const H := Tissue.HIDE
 const C := Tissue.SHELL
 const B := Tissue.BONE
@@ -95,3 +96,17 @@ func _crustacean() -> void:
 		skin.strand(self, hand, hand + Vector3(sign_value * 0.04, 0.02, 0.1), 0.04, C, Vector3.ZERO, 0.6, SPIKE)
 		skin.strand(self, Vector3(sign_value * 0.08, 0.15, 0.3 * s), Vector3(sign_value * 0.1, 0.28, 0.35 * s),
 			0.03, L, Vector3.ZERO, 1.0, MUSCLE)
+
+
+## Writes the creature as a GLB. The export builds its own copy, because the
+## shared writer strips material overrides from the model it is given.
+func export_glb(path: String) -> Error:
+	var copy: Node3D = get_script().new()
+	copy.build(v)
+	# Unscaled holder, so the copy's own scale is applied exactly once.
+	var holder := Node3D.new()
+	get_tree().root.add_child(holder)
+	holder.add_child(copy)
+	var err := ModelExport.write_glb(copy, path, [], 24)
+	holder.queue_free()
+	return err

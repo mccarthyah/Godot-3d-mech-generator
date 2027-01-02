@@ -27,6 +27,7 @@ var seed_input := LineEdit.new()
 var undo_button: Button
 var redo_button: Button
 var size_label := Label.new()
+var message := Label.new()
 var portrait := false
 
 
@@ -302,3 +303,28 @@ func _build_ui() -> void:
 	_button(seed_row, "Replay", _replay)
 	var roll := _button(page, "Randomize", _randomize)
 	roll.add_theme_stylebox_override("normal", _box(Color("126a70")))
+
+	StudioKit.label(page, "FILES").add_theme_color_override("font_color", ACCENT)
+	_button(page, "Export GLB", _choose_path)
+	message.add_theme_font_size_override("font_size", StudioKit.FONT_SIZE)
+	message.autowrap_mode = TextServer.AUTOWRAP_WORD
+	page.add_child(message)
+
+
+func _choose_path() -> void:
+	var dialog := FileDialog.new()
+	dialog.file_mode = FileDialog.FILE_MODE_SAVE_FILE
+	dialog.access = FileDialog.ACCESS_FILESYSTEM
+	dialog.add_filter("*.glb", "Sea creature")
+	dialog.current_file = "sea_creature.glb"
+	add_child(dialog)
+	dialog.file_selected.connect(func(path: String) -> void:
+		dialog.queue_free()
+		_export(path))
+	dialog.canceled.connect(dialog.queue_free)
+	dialog.popup_centered_ratio(0.7)
+
+
+func _export(path: String) -> void:
+	var err := model.export_glb(path)
+	message.text = "Saved " + path.get_file() if err == OK else "Export failed. " + error_string(err)
