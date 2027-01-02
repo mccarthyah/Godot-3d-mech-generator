@@ -7,9 +7,10 @@ const MECH := "res://scenes/mech_studio.tscn"
 const CHARACTER := "res://scenes/main.tscn"
 const CREATURE := "res://scenes/creature_studio.tscn"
 const ALIEN := "res://scenes/alien_studio.tscn"
+const SEA := "res://scenes/sea_studio.tscn"
 ## Paths rather than preloads: every one of these scenes contains this menu.
 const STUDIOS := {MECH: "Mech Studio", CHARACTER: "Character Creator", CREATURE: "Creature Studio",
-	ALIEN: "Alien Generator"}
+	ALIEN: "Alien Generator", SEA: "Sea Creature Studio"}
 
 func _ready() -> void:
 	_fit()

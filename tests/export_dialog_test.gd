@@ -24,6 +24,9 @@ func _settle() -> void:
 func _run() -> void:
 	root.gui_embed_subwindows = true
 	for path: String in Studios.STUDIOS:
+		# The sea studio has no export dialog yet; its GLB and sprite export is the next slice.
+		if path == Studios.SEA:
+			continue
 		root.size = Vector2i(1024,720)
 		change_scene_to_file(path)
 		await _settle()
